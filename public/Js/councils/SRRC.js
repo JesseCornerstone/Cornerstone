@@ -151,6 +151,13 @@ import {
 
 
     const initAccessGate = async()=>{
+      if(window.__LOT_WISE_PAYWALL_ENABLED__ === false){
+        accessState.active = true;
+        accessState.accessType = "demo";
+        accessState.expiresAt = null;
+        setGateVisible(false);
+        return;
+      }
       if(window.__LOT_WISE_FILE_MODE__){
         accessState.active = false;
         accessState.expiresAt = null;
@@ -194,6 +201,7 @@ import {
     };
 
     const isAccessActive = ()=>{
+      if(window.__LOT_WISE_PAYWALL_ENABLED__ === false) return true;
       if(window.__LOT_WISE_FILE_MODE__) return false;
       if(accessState.active && accessState.accessType === "internal") return true;
       if(!accessState.active || !accessState.expiresAt) return false;
@@ -201,6 +209,7 @@ import {
     };
 
     const finalizeTokenAndLock = async()=>{
+      if(window.__LOT_WISE_PAYWALL_ENABLED__ === false) return;
       if(window.__LOT_WISE_FILE_MODE__) return;
       if(accessState.accessType === "internal") return;
       if(!accessState.key){

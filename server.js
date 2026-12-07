@@ -895,6 +895,24 @@ app.get('/api/dev-i/search', async (req, res) => {
   }
 });
 
+// Azure can retain static files from earlier deployments. Retire this snapshot
+// before either public static mount can serve a leftover copy.
+const retiredCouncilPage = '/property-boundaries-parcel';
+app.use((req, res, next) => {
+  let pathname;
+  try {
+    pathname = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, '/'));
+  } catch {
+    return next();
+  }
+
+  pathname = pathname.toLowerCase().replace(/\/$/, '');
+  if (pathname === retiredCouncilPage || pathname === '/__va-report-ui' + retiredCouncilPage) {
+    return res.set('Cache-Control', 'no-store').sendStatus(404);
+  }
+  return next();
+});
+
 // ---------- VISUAL APPROVALS / VA INTEGRATION ----------
 
 app.use(

@@ -113,6 +113,8 @@ function testCouncilWiring() {
     assert.match(source, /async function selectParcelAtPoint\s*\(/, `${file} needs the shared click selector`);
     assert.match(source, /view\.on\("click",[\s\S]*?selectParcelAtPoint\(ev\.mapPoint\)/, `${file} map clicks must use the selector`);
     assert.match(source, /wireSearchResultSelection\(search,/, `${file} searches must use the selector`);
+    assert.match(source, /function outlineSelection\s*\([\s\S]*?#2054d4/, `${file} must use the brand blue selection outline`);
+    assert.doesNotMatch(source, /#a70b13|\[167,11,19/, `${file} must not retain the retired red selection colour`);
   }
 }
 

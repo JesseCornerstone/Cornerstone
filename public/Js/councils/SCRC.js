@@ -291,10 +291,10 @@ import Search from "https://js.arcgis.com/4.30/@arcgis/core/widgets/Search.js";
       }catch(e){}
     }
     function propertyBoundaryShotSymbol(geom,halo,selected){
-      var lineColor=selected ? [167,11,19,1] : [96,104,112,0.72];
+      var lineColor=selected ? [32,84,212,1] : [96,104,112,0.72];
       var lineWidth=selected ? (halo?5:2.25) : (halo?2.6:1.05);
       if(geom && geom.type==="polyline") return {type:"simple-line",color:halo?[255,255,255,0.78]:lineColor,width:lineWidth};
-      if(geom && geom.type==="point") return {type:"simple-marker",style:"circle",size:selected?(halo?12:8):(halo?8:5),color:halo?[255,255,255,0.15]:(selected?[167,11,19,0.08]:[96,104,112,0.08]),outline:{color:halo?[255,255,255,0.78]:lineColor,width:selected?(halo?3:1.5):(halo?2:1)}};
+      if(geom && geom.type==="point") return {type:"simple-marker",style:"circle",size:selected?(halo?12:8):(halo?8:5),color:halo?[255,255,255,0.15]:(selected?[32,84,212,0.08]:[96,104,112,0.08]),outline:{color:halo?[255,255,255,0.78]:lineColor,width:selected?(halo?3:1.5):(halo?2:1)}};
       return {type:"simple-fill",color:[0,0,0,0],outline:{color:halo?[255,255,255,0.78]:lineColor,width:lineWidth}};
     }
     function addScreenshotPropertyBoundary(geom,selected){
@@ -1187,7 +1187,7 @@ view.ui.add(new Home({view}),"top-left");
     function outlineSelection(geom){
       selLayer.removeAll();
       if(!geom) return;
-      selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-fill",color:[0,0,0,0],outline:{color:"#a70b13",width:2}}}));
+      selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-fill",color:[0,0,0,0],outline:{color:"#2054d4",width:2}}}));
     }
     function parcelInfoFromFeature(feat){
       const attrs=feat?.attributes||{};

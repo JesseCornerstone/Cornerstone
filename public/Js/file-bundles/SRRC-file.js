@@ -4097,7 +4097,7 @@
       function outlineSelection(geom){
         selLayer.removeAll();
         if(!geom) return;
-        selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-fill",color:[0,0,0,0],outline:{color:"#a70b13",width:2}}}));
+        selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-fill",color:[0,0,0,0],outline:{color:"#2054d4",width:2}}}));
       }
       function parseCouncil(attrs){
         if(!attrs) return null;

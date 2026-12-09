@@ -1040,7 +1040,7 @@ view.ui.add(new Home({view:view}),"top-left");
     function outlineSelection(geom){
       selLayer.removeAll();
       if(!geom) return;
-      selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-fill",color:[0,0,0,0],outline:{color:"#a70b13",width:2}}}));
+      selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-fill",color:[0,0,0,0],outline:{color:"#2054d4",width:2}}}));
     }
     function parcelInfoFromFeature(feat){
       const attrs= (feat && feat.attributes) || {};
@@ -2512,7 +2512,7 @@ async function updateSideOverlaySummary(geom){
       updateBadgesFromFeature(feat);
       selLayer.removeAll();
       if(geom.type==="point" || geom.type==="multipoint"){
-        selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-marker",style:"circle",size:10,color:[167,11,19,0.2],outline:{color:"#a70b13",width:2}}}));
+        selLayer.add(new Graphic({geometry:geom,symbol:{type:"simple-marker",style:"circle",size:10,color:[32,84,212,0.2],outline:{color:"#2054d4",width:2}}}));
       }else{
         outlineSelection(geom);
       }

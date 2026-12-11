@@ -685,6 +685,19 @@
     return isLikelyReportStreetAddress(formattedAddress) ? formattedAddress : null;
   };
 
+  function formatPropertyReportTitle({ address, lot, council }) {
+    const lotNumber = String(lot || '').trim();
+    const lotLabel = lotNumber && lotNumber !== '--'
+      ? [`Lot ${lotNumber}`, council].filter(Boolean).join(', ')
+      : '';
+    const subject = (formatReportAddress(address) || lotLabel || 'Property Report')
+      .replace(/\s*\/\s*/g, '-')
+      .replace(/[\\:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/[.\s]+$/g, '');
+    return `Lot Companion - ${subject}`;
+  }
+
   const reportLotPlan = attributes => {
     const combined = reportAddressValue(attributes, REPORT_LOT_PLAN_FIELDS);
     if (combined) {
@@ -5659,27 +5672,8 @@
             try{ qscfData=await queryQueenslandCadastralData({lotPlan:lotText,geometry:geom}); }
             catch(error){ console.warn("QSCF cadastral/easement lookup failed",error); }
           }
-  // === Pick a title for the exported doc ===
-  const makeDocTitle = () => {
-    const hasAddr = addressText && addressText !== "--" && !/Address unavailable/i.test(addressText);
-    const base = hasAddr
-      ? addressText
-      : (lotText && lotText !== "--" ? `Lot ${lotText}, ${councilText}` : "Property Report — Southern Downs Regional Council Interactive Mapping");
-    // sanitize so browsers use it cleanly for Save as PDF filenames
-    return String(base)
-      .replace(/[\/\\:*?"<>|]+/g, " ")
-      .replace(/\s{2,}/g, " ")
-      .trim();
-  };
-  const docTitle = makeDocTitle();
           setRpt("Composing document...", 93);
-          const landscapeBaseName=(addressText&&addressText!=="--")
-            ? addressText
-            : ((lotText&&lotText!=="--")?`Lot ${lotText}, ${councilText}`:"Property Report");
-          const landscapeReportTitle=String(`${landscapeBaseName} - Property Report`)
-            .replace(/[\/\\:*?"<>|]+/g," ")
-            .replace(/\s{2,}/g," ")
-            .trim();
+          const landscapeReportTitle = formatPropertyReportTitle({ address: addressText, lot: lotText, council: councilText });
           const landscapeHTML=composeLandscapePropertyReport({
             title:landscapeReportTitle,
             address:addressText,

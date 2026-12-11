@@ -58,6 +58,19 @@ async function main() {
     '12 Queen Rd, Gympie QLD 4570'
   );
   assert.equal(hub.formatReportAddress('Lot 1 on RP12345'), null);
+  assert.equal(
+    hub.formatPropertyReportTitle({ address: '266 George Street, Brisbane QLD 4000', lot: '1/RP12345' }),
+    'Lot Companion - 266 George St, Brisbane QLD 4000'
+  );
+  assert.equal(
+    hub.formatPropertyReportTitle({ address: '2/17 Example Street, Brisbane QLD 4000' }),
+    'Lot Companion - 2-17 Example St, Brisbane QLD 4000'
+  );
+  assert.equal(
+    hub.formatPropertyReportTitle({ address: 'Address unavailable', lot: '1/RP12345', council: 'Brisbane City Council' }),
+    'Lot Companion - Lot 1-RP12345, Brisbane City Council'
+  );
+  assert.equal(hub.formatPropertyReportTitle({ lot: '--' }), 'Lot Companion - Property Report');
 
   const hintedAddress = await hub.resolvePropertyReportAddress({
     parcelFeature: {

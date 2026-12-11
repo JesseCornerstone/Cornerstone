@@ -46,9 +46,10 @@ async function main() {
         selectionLayer
       });
       const interactiveMapUrl = `${testOrigin}/MBRC.html?interactiveMap=1&lot=636&plan=SP350483`;
+      const address = '1 Romach Street, Morayfield QLD 4506';
       const html = hub.composeLandscapePropertyReport({
-        title: 'Interactive Property Report Test',
-        address: '1 Romach Street, Morayfield QLD 4506',
+        title: hub.formatPropertyReportTitle({ address }),
+        address,
         lot: '636SP350483',
         area: '800 m2',
         propertyClass: 'Freehold',
@@ -166,6 +167,7 @@ async function main() {
       return window.__printTriggered;
     });
     assert.equal(printTriggered, true);
+    assert.equal(await page.title(), 'Lot Companion - 1 Romach St, Morayfield QLD 4506');
 
     await page.emulateMediaType('print');
     const printResult = await page.evaluate(() => ({

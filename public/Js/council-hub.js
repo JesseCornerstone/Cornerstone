@@ -679,6 +679,19 @@ export const formatReportAddress = (address, attributes = {}) => {
   return isLikelyReportStreetAddress(formattedAddress) ? formattedAddress : null;
 };
 
+export function formatPropertyReportTitle({ address, lot, council }) {
+  const lotNumber = String(lot || '').trim();
+  const lotLabel = lotNumber && lotNumber !== '--'
+    ? [`Lot ${lotNumber}`, council].filter(Boolean).join(', ')
+    : '';
+  const subject = (formatReportAddress(address) || lotLabel || 'Property Report')
+    .replace(/\s*\/\s*/g, '-')
+    .replace(/[\\:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/[.\s]+$/g, '');
+  return `Lot Companion - ${subject}`;
+}
+
 const reportLotPlan = attributes => {
   const combined = reportAddressValue(attributes, REPORT_LOT_PLAN_FIELDS);
   if (combined) {

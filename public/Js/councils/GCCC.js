@@ -8,6 +8,7 @@ import {
   addTriggeredStateHeritageReportSection,
   backgroundFactor,
   composeLandscapePropertyReport,
+  formatPropertyReportTitle,
   queryQueenslandCadastralData,
   checkToken,
   formatRemaining,
@@ -1061,13 +1062,7 @@ async function updateSideOverlaySummary(geom){
         }
 
         setRpt("Composing document...", 93);
-        const landscapeBaseName=(addressText&&addressText!=="--")
-          ? addressText
-          : ((lotText&&lotText!=="--")?`Lot ${lotText}, ${councilText}`:"Property Report");
-        const landscapeReportTitle=String(`${landscapeBaseName} - Property Report`)
-          .replace(/[\/\\:*?"<>|]+/g," ")
-          .replace(/\s{2,}/g," ")
-          .trim();
+        const landscapeReportTitle = formatPropertyReportTitle({ address: addressText, lot: lotText, council: councilText });
         const landscapeHTML=composeLandscapePropertyReport({
           title:landscapeReportTitle,
           address:addressText,
@@ -1090,6 +1085,7 @@ async function updateSideOverlaySummary(geom){
       finally{ showLoading(false); }
     }
 
+    const mapPageTitle = document.title;
     (function wireReportActions(){
       const openBtn=$("openReportBtn");
       if(openBtn){
@@ -1100,6 +1096,8 @@ async function updateSideOverlaySummary(geom){
             return;
           }
           if(!lastReportHTML){ alert("Report not ready yet."); return; }
+          // The browser can use the enclosing tab's title when printing the report frame.
+          document.title = lastReportTitle;
           setReportFrameHTML(lastReportHTML);
           setReportViewerVisible(true);
           document.getElementById("rptOverlay").style.display="none";
@@ -1114,6 +1112,7 @@ async function updateSideOverlaySummary(geom){
         closeBtn.addEventListener("click", ()=>{
           setReportViewerVisible(false);
           setReportFrameHTML("");
+          document.title = mapPageTitle;
         });
       }
     })();

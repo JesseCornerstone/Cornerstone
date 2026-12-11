@@ -8,6 +8,7 @@ import {
   addTriggeredStateHeritageReportSection,
   backgroundFactor,
   composeLandscapePropertyReport,
+  formatPropertyReportTitle,
   queryQueenslandCadastralData,
   checkToken,
   formatRemaining,
@@ -1530,13 +1531,7 @@ async function updateSideOverlaySummary(geom){
         }
 
         setRpt("Composing document...", 93);
-        const landscapeBaseName=(addressText&&addressText!=="--")
-          ? addressText
-          : ((lotText&&lotText!=="--")?`Lot ${lotText}, ${councilText}`:"Property Report");
-        const landscapeReportTitle=String(`${landscapeBaseName} - Property Report`)
-          .replace(/[\/\\:*?"<>|]+/g," ")
-          .replace(/\s{2,}/g," ")
-          .trim();
+        const landscapeReportTitle = formatPropertyReportTitle({ address: addressText, lot: lotText, council: councilText });
         const landscapeHTML=composeLandscapePropertyReport({
           title:landscapeReportTitle,
           address:addressText,

@@ -2970,6 +2970,7 @@
         const logoBlack="./images/lot-companion-logo-black.png";
         const logoWhite="./images/lot-companion-logo-white.png";
         const brandIcon="./images/lot-companion-icon.png";
+        const titlePageBackground="<img class='report-title-background' src='./images/PDF%20background.png' alt=''>";
         const reportArea=qscfData?.ok && qscfData?.parcel ? qscfFormatArea(qscfData.parcel) : area;
         const suppliedDetailPages=Array.isArray(detailPages)?detailPages.filter(page=>page&&page.title):[];
         const supplementalPages=suppliedDetailPages.map((page,index)=>({
@@ -3009,6 +3010,9 @@
           "*{box-sizing:border-box}html,body{margin:0;padding:0;background:#e7e8ea;color:var(--ink);font-family:'Hanken Grotesk',Arial,sans-serif;line-height:1.22}body{padding:12mm 0}a{color:inherit}",
           ".report-page{position:relative;width:297mm;height:210mm;margin:0 auto 12mm;background:var(--paper);overflow:hidden;break-after:page;page-break-after:always;box-shadow:0 4mm 12mm rgba(0,0,0,.18);padding:10mm 10mm 13mm;display:grid;grid-template-rows:13mm minmax(0,1fr) 8mm}",
           ".report-page:last-child{break-after:auto;page-break-after:auto}",
+          ".cover-page,.mapping-section-page{isolation:isolate}",
+          ".report-title-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}",
+          ".cover-title,.mapping-section-title{text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8)}",
           ".cover-page{padding:10mm 11mm 13mm;background:#000;color:#fff;grid-template-rows:18mm minmax(0,1fr) 30mm}",
           ".cover-head{display:flex;justify-content:space-between;align-items:flex-start;font-size:8px;color:#b8b8b8}.cover-head img{display:block;width:34mm;height:auto}",
           ".cover-title{align-self:center;max-width:152mm;margin-bottom:9mm}.cover-title h1{margin:0;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.5px}.cover-rule{width:10mm;height:1mm;margin:8mm 0 6mm;background:#fff}.cover-tagline{margin:0;font-size:18px;font-weight:400;color:#ededed}",
@@ -3038,6 +3042,7 @@
         );
         out.push(
           "<section class='report-page cover-page'>",
+            titlePageBackground,
             "<div class='cover-head'><img src='",logoWhite,"' alt='Lot Companion'><span>",esc(when),"</span></div>",
                 "<div class='cover-title'><h1>",coverAddress,"</h1><div class='cover-rule'></div><p class='cover-tagline'>Know your lot before you build.</p></div>",
             "<div class='cover-credits'>",
@@ -3131,6 +3136,7 @@
         mappingSections.forEach(section=>{
           out.push(
             "<section class='report-page mapping-section-page' id='",section.id,"'>",
+              titlePageBackground,
               "<div class='mapping-section-head'><img src='",logoWhite,"' alt='Lot Companion'><span>",esc(safeAddress),"</span></div>",
               "<div class='mapping-section-title'><h1>",section.title,"</h1><div class='cover-rule'></div><p>",section.description,"</p></div>",
               "<div></div>",pageFooter(),

@@ -1128,8 +1128,9 @@ body.modal-locked{
 
 .only-landing-body .only-landing {
   flex: 1 0 auto;
-  width: min(100%, 820px);
-  max-width: 820px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1140px;
   margin: 0 auto;
   padding: 30px 20px 62px;
 }
@@ -1165,8 +1166,8 @@ body.modal-locked{
 
 .only-landing-body .landing-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 16px;
   margin-top: 0;
 }
 
@@ -1295,7 +1296,6 @@ body.modal-locked{
   }
 
   .only-landing-body .only-landing {
-    width: 100%;
     padding: 28px 16px 48px;
   }
 
@@ -1315,7 +1315,6 @@ body.modal-locked{
   }
 
   .only-landing-body .landing-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
@@ -1326,12 +1325,6 @@ body.modal-locked{
 
   .only-landing-body .landing-footer {
     padding: 12px 18px;
-  }
-}
-
-@media (max-width: 360px) {
-  .only-landing-body .landing-grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -1401,18 +1394,28 @@ body.modal-locked{
     </a>-->
 
     <div class="landing-grid">
+      <!-- Larger originals have pre-sized card images to avoid heavy downsampling in the browser. -->
       <a href="BCC.html" class="tile-card">
-        <img src="images/Brisbane.jpg" alt="Brisbane City">
+        <img src="images/Brisbane.jpg"
+             srcset="images/council-cards/Brisbane-384.webp 384w, images/council-cards/Brisbane-768.webp 768w, images/council-cards/Brisbane-1152.webp 1152w"
+             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             alt="Brisbane City">
         <div class="tile-body"><div class="tile-title">Brisbane City Council</div></div>
       </a>
 
       <a href="MBRC.html" class="tile-card">
-        <img src="images/Moreton.jpg" alt="Moreton Bay">
+        <img src="images/Moreton.jpg"
+             srcset="images/council-cards/Moreton-384.webp 384w, images/council-cards/Moreton-768.webp 768w, images/Moreton.jpg 1200w"
+             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             alt="Moreton Bay">
         <div class="tile-body"><div class="tile-title">Moreton Bay Regional Council</div></div>
       </a>
 
       <a href="LCC.html" class="tile-card">
-        <img src="images/logan.jpg" alt="Logan City">
+        <img src="images/logan.jpg"
+             srcset="images/council-cards/logan-384.webp 384w, images/council-cards/logan-768.webp 768w, images/logan.jpg 1200w"
+             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             alt="Logan City">
         <div class="tile-body"><div class="tile-title">Logan City Council</div></div>
       </a>
 
@@ -1422,12 +1425,18 @@ body.modal-locked{
       </a>
 
       <a href="GCCC2.html" class="tile-card">
-        <img src="images/Gold.jpg" alt="Gold Coast">
+        <img src="images/Gold.jpg"
+             srcset="images/council-cards/Gold-384.webp 384w, images/council-cards/Gold-768.webp 768w, images/council-cards/Gold-1152.webp 1152w"
+             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             alt="Gold Coast">
         <div class="tile-body"><div class="tile-title">City of Gold Coast</div></div>
       </a>
 
       <a href="SRRC.html" class="tile-card">
-        <img src="images/Scenic.jpg" alt="Scenic Rim">
+        <img src="images/Scenic.jpg"
+             srcset="images/council-cards/Scenic-384.webp 384w, images/council-cards/Scenic-768.webp 768w, images/council-cards/Scenic-1152.webp 1152w"
+             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             alt="Scenic Rim">
         <div class="tile-body"><div class="tile-title">Scenic Rim Regional Council</div></div>
       </a>
 
@@ -1452,7 +1461,10 @@ body.modal-locked{
       </a>
 
       <a href="GRC.html" class="tile-card">
-        <img src="images/Gympie.jpg" alt="Gympie Regional">
+        <img src="images/Gympie.jpg"
+             srcset="images/council-cards/Gympie-384.webp 384w, images/council-cards/Gympie-768.webp 768w, images/Gympie.jpg 1280w"
+             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             alt="Gympie Regional">
         <div class="tile-body"><div class="tile-title">Gympie Regional Council</div></div>
       </a>
 

@@ -1196,10 +1196,12 @@ body.modal-locked{
   object-fit: cover;
   object-position: center center;
   border-radius: 0;
-  filter: grayscale(1) brightness(0.9) contrast(1.04);
+  /* Render the source photo directly. Animated CSS filters can force the
+     browser through a lower-precision compositing surface and posterize
+     gradients or fine detail. */
+  filter: none;
   image-rendering: auto;
   transform: none;
-  transition: filter 220ms ease, transform 260ms ease;
 }
 
 .only-landing-body .tile-card .tile-body {
@@ -1237,8 +1239,8 @@ body.modal-locked{
 
 .only-landing-body .tile-card:hover img,
 .only-landing-body .tile-card:focus-visible img {
-  filter: grayscale(0) brightness(1) contrast(1.01);
-  transform: scale(1.01);
+  filter: none;
+  transform: none;
 }
 
 .only-landing-body .tile-card:hover .tile-body,

@@ -1127,6 +1127,7 @@ body.modal-locked{
 }
 
 .only-landing-body .only-landing {
+  --council-grid-scale: 0.85;
   flex: 1 0 auto;
   box-sizing: border-box;
   width: 100%;
@@ -1138,8 +1139,9 @@ body.modal-locked{
 .only-landing-body .hero {
   align-items: flex-start;
   text-align: left;
+  width: calc(100% * var(--council-grid-scale));
   gap: 2px;
-  margin: 0 0 26px;
+  margin: 0 auto 26px;
 }
 
 .only-landing-body .hero-eyebrow {
@@ -1166,8 +1168,9 @@ body.modal-locked{
 
 .only-landing-body .landing-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
-  gap: 16px;
+  width: calc(100% * var(--council-grid-scale));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(295px * var(--council-grid-scale))), 1fr));
+  gap: calc(16px * var(--council-grid-scale));
   margin-top: 0;
 }
 
@@ -1208,9 +1211,9 @@ body.modal-locked{
 .only-landing-body .tile-card .tile-body {
   display: flex;
   align-items: center;
-  min-height: 38px;
+  min-height: 32px;
   margin: 0;
-  padding: 9px 11px;
+  padding: 8px 10px;
   background: #232428;
   transition: background-color 180ms ease;
 }
@@ -1315,7 +1318,7 @@ body.modal-locked{
   }
 
   .only-landing-body .landing-grid {
-    gap: 12px;
+    gap: calc(12px * var(--council-grid-scale));
   }
 
   .only-landing-body .tile-card img {
@@ -1398,7 +1401,7 @@ body.modal-locked{
       <a href="BCC.html" class="tile-card">
         <img src="images/Brisbane.jpg"
              srcset="images/council-cards/Brisbane-384.webp 384w, images/council-cards/Brisbane-768.webp 768w, images/council-cards/Brisbane-1152.webp 1152w"
-             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             sizes="(min-width: 1140px) 301px, (min-width: 957px) calc((85vw - 67px) / 3), (min-width: 721px) calc((85vw - 52px) / 2), (min-width: 634px) calc((85vw - 41px) / 2), calc(85vw - 29px)"
              alt="Brisbane City">
         <div class="tile-body"><div class="tile-title">Brisbane City Council</div></div>
       </a>
@@ -1406,7 +1409,7 @@ body.modal-locked{
       <a href="MBRC.html" class="tile-card">
         <img src="images/Moreton.jpg"
              srcset="images/council-cards/Moreton-384.webp 384w, images/council-cards/Moreton-768.webp 768w, images/Moreton.jpg 1200w"
-             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             sizes="(min-width: 1140px) 301px, (min-width: 957px) calc((85vw - 67px) / 3), (min-width: 721px) calc((85vw - 52px) / 2), (min-width: 634px) calc((85vw - 41px) / 2), calc(85vw - 29px)"
              alt="Moreton Bay">
         <div class="tile-body"><div class="tile-title">Moreton Bay Regional Council</div></div>
       </a>
@@ -1414,7 +1417,7 @@ body.modal-locked{
       <a href="LCC.html" class="tile-card">
         <img src="images/logan.jpg"
              srcset="images/council-cards/logan-384.webp 384w, images/council-cards/logan-768.webp 768w, images/logan.jpg 1200w"
-             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             sizes="(min-width: 1140px) 301px, (min-width: 957px) calc((85vw - 67px) / 3), (min-width: 721px) calc((85vw - 52px) / 2), (min-width: 634px) calc((85vw - 41px) / 2), calc(85vw - 29px)"
              alt="Logan City">
         <div class="tile-body"><div class="tile-title">Logan City Council</div></div>
       </a>
@@ -1427,7 +1430,7 @@ body.modal-locked{
       <a href="GCCC2.html" class="tile-card">
         <img src="images/Gold.jpg"
              srcset="images/council-cards/Gold-384.webp 384w, images/council-cards/Gold-768.webp 768w, images/council-cards/Gold-1152.webp 1152w"
-             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             sizes="(min-width: 1140px) 301px, (min-width: 957px) calc((85vw - 67px) / 3), (min-width: 721px) calc((85vw - 52px) / 2), (min-width: 634px) calc((85vw - 41px) / 2), calc(85vw - 29px)"
              alt="Gold Coast">
         <div class="tile-body"><div class="tile-title">City of Gold Coast</div></div>
       </a>
@@ -1435,7 +1438,7 @@ body.modal-locked{
       <a href="SRRC.html" class="tile-card">
         <img src="images/Scenic.jpg"
              srcset="images/council-cards/Scenic-384.webp 384w, images/council-cards/Scenic-768.webp 768w, images/council-cards/Scenic-1152.webp 1152w"
-             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             sizes="(min-width: 1140px) 301px, (min-width: 957px) calc((85vw - 67px) / 3), (min-width: 721px) calc((85vw - 52px) / 2), (min-width: 634px) calc((85vw - 41px) / 2), calc(85vw - 29px)"
              alt="Scenic Rim">
         <div class="tile-body"><div class="tile-title">Scenic Rim Regional Council</div></div>
       </a>
@@ -1463,7 +1466,7 @@ body.modal-locked{
       <a href="GRC.html" class="tile-card">
         <img src="images/Gympie.jpg"
              srcset="images/council-cards/Gympie-384.webp 384w, images/council-cards/Gympie-768.webp 768w, images/Gympie.jpg 1280w"
-             sizes="(min-width: 1140px) 354px, (min-width: 957px) calc((100vw - 78px) / 3), (min-width: 721px) calc((100vw - 60px) / 2), (min-width: 634px) calc((100vw - 48px) / 2), calc(100vw - 34px)"
+             sizes="(min-width: 1140px) 301px, (min-width: 957px) calc((85vw - 67px) / 3), (min-width: 721px) calc((85vw - 52px) / 2), (min-width: 634px) calc((85vw - 41px) / 2), calc(85vw - 29px)"
              alt="Gympie Regional">
         <div class="tile-body"><div class="tile-title">Gympie Regional Council</div></div>
       </a>

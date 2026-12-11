@@ -2995,8 +2995,7 @@
         const esc=htmlEsc;
         const scaleHTML=typeof renderScale==="function" ? renderScale : (shot=>shot?.scaleText ? `<div class="map-scale">${esc(shot.scaleText)}</div>` : "");
         const makePlanningLink=typeof planningLink==="function" ? planningLink : (()=>null);
-        const currentFloodUrl=floodUrl||null;
-        const showFloodWise=!!currentFloodUrl;
+        const showFloodWise=hasFlood===true && !!floodUrl;
         const resolvedAddress=formatReportAddress(address);
         const safeAddress=resolvedAddress || (lot && lot!=="--" ? `Lot ${lot}, ${council}` : "Property report");
         const displayAddress=resolvedAddress || "Address unavailable";
@@ -3102,7 +3101,7 @@
           summaryItems.push({title:"Development application search",note:"Open the council property and application search",href:currentDaSearchUrl,external:true});
         }
         if(showFloodWise){
-          summaryItems.push({title:"FloodWise property search",note:"Open the FloodWise property search or resolved report",href:currentFloodUrl,external:true});
+          summaryItems.push({title:"FloodWise property search",note:"Open the FloodWise property search or resolved report",href:floodUrl,external:true});
         }
         supplementalPages.filter(page=>page.summary!==false).forEach(page=>summaryItems.push({
           title:page.summaryTitle||page.title,
@@ -3141,15 +3140,13 @@
           );
         });
         if(showFloodWise){
-          const floodIntro=hasFlood
-            ? `Flood mapping affects this parcel. Use ${esc(floodAuthority||council||"the relevant authority")}'s current FloodWise Property Report for development and floor-level decisions.`
-            : `Search ${esc(floodAuthority||council||"the relevant authority")}'s current FloodWise Property Report for property-specific flood planning information.`;
+          const floodIntro=`Flood mapping affects this parcel. Use ${esc(floodAuthority||council||"the relevant authority")}'s current FloodWise Property Report for development and floor-level decisions.`;
           out.push(
             "<section class='report-page flood-page' id='floodwise'>",pageHeader(),
               "<main class='page-content'><h1 class='page-title'>FloodWise Property Report</h1><div class='flood-copy'>",
                 "<p>",floodIntro,"</p>",
                 "<p>The map snapshots in this Lot Companion report are indicative only.</p>",
-                "<a class='flood-link' target='_blank' rel='noopener' href='",esc(currentFloodUrl),"'>Open FloodWise Report</a>",
+                "<a class='flood-link' target='_blank' rel='noopener' href='",esc(floodUrl),"'>Open FloodWise Report</a>",
               "</div></main>",pageFooter(),
             "</section>"
           );
@@ -5164,7 +5161,7 @@
         return collectStateTransportNoiseCorridorDisplayNodes(view?.map||webmap);
       }
       /* ---------------- Flood detection + FloodWise helpers ---------------- */
-      const isFlood = (t,p="") => /\bflood\b/i.test(inText(t,p)) ||
+      const isFlood = (t,p="") => /\bflood(?:ing)?\b/i.test(inText(t,p)) ||
         /\boverland\s*flow\b/i.test(inText(t,p)) ||
         /\bstorm\s*tide\b/i.test(inText(t,p)) ||
         /\bbrisbane\s*river\b/i.test(inText(t,p)) ||
@@ -5596,7 +5593,7 @@
           }catch{}
           setRpt("Collecting overlays…", 55);
           const cats = geom ? await (async()=>{
-            const out={zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],bushfire:[],others:[]};
+            const out={zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],bushfire:[],flood:[],others:[]};
             const arr=[]; walkAny(view.map,(n,underDNT)=>{ if(n && (n.type==="feature"||n.type==="sublayer") && (typeof n.queryFeatures==="function" || typeof n.queryFeatureCount==="function") && !underDNT) arr.push(n); });
             const cap=(list,max)=> (max>0 && list.length>max) ? list.slice(0,max) : list;
             for(const n of arr){
@@ -5610,13 +5607,14 @@
                 else if(isUtility(t,n.id,n.portalItem?.tags||[]) || isWaterOrSewer(p)) out.utilities.push(n);
                 else if(isAcid(t,p)) out.acid.push(n);
                 else if(isNoise(t,p)) out.noise.push(n);
+                else if(isFlood(t,p)) out.flood.push(n);
                 else if(isTransport(t,p)) out.transport.push(n);
                 else if(isAir(t,p)) out.air.push(n);
                 else if(isBushfire(t,p)) continue;
                 else out.others.push(n);
               }catch{}
             }
-            const overlayHits = out.zoning.length + out.utilities.length + out.acid.length + out.transport.length + out.air.length + out.noise.length + out.bushfire.length + out.others.length;
+            const overlayHits = out.zoning.length + out.utilities.length + out.acid.length + out.transport.length + out.air.length + out.noise.length + out.bushfire.length + out.flood.length + out.others.length;
             heavyOverlayLoad = (!isFastMode) && overlayHits >= HEAVY_OVERLAY_THRESHOLD;
             if(heavyOverlayLoad){
               maxLegendCap = Math.min(maxLegendCap, HEAVY_MAX_LEGEND_FEATURES);
@@ -5630,7 +5628,7 @@
             out.transport = cap(out.transport, transportCap);
             out.others = cap(out.others, maxOtherCap);
             return out;
-          })() : {zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],others:[]};
+          })() : {zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],flood:[],others:[]};
           currentReportOptions = { fast: isFastMode || heavyOverlayLoad, maxLegend: maxLegendCap, maxOther: maxOtherCap };
           // --- Detect flood overlays and resolve FloodWise link ---
           let hasFlood = false;
@@ -5670,11 +5668,9 @@
                 }
               }
             }],
-            // Flood Awareness snapshot
-            ["Flood", async()=>{
-              const all = collectAllFloodDisplayNodes();
-              if(all.length && geom){
-                const s = await screenshotFor(all,"Flood Awareness",geom,false,{forceAllVisible:true});
+            ["Flood overlays", async()=>{
+              for(const layer of cats.flood){
+                const s = await screenshotFor([layer],layer.title || "Flood overlay",geom);
                 if(s) shots.push(s);
               }
             }],

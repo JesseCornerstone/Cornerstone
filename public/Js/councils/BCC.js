@@ -2337,7 +2337,7 @@ import {
       return false;
     }
     // Side overlay summary (no utilities)
-    const sideOverlayIndex = new Map();
+    let sideOverlayIndex = new Map();
     function isNodeVisible(node){
       try{
         if(node && "visible" in node) return !!node.visible;
@@ -2404,34 +2404,36 @@ import {
         try{ layerList.refresh(); }catch{}
       });
     })();
-    async function updateSideOverlaySummary(geom){
+    async function updateSideOverlaySummary(geom, stillCurrent){
       const ul = $("sumOverlays");
-      if (!ul) return;
+      if (!ul || !stillCurrent()) return;
       ul.innerHTML = "<li><i>Scanning</i></li>";
-      sideOverlayIndex.clear();
+      const nextOverlayIndex = new Map();
       const items = [];
       let itemIdx = 0;
-      const bneBushfireKey = `ov-${itemIdx++}`;
-      sideOverlayIndex.set(bneBushfireKey, brisbaneBushfireLayer);
       let bneBushfireCount = 0;
       try{ bneBushfireCount = geom ? await withTimeout(countFeatures(brisbaneBushfireLayer, geom), 8000, "Brisbane bushfire count") : 0; }catch{}
+      if (!stillCurrent()) return;
       if(bneBushfireCount > 0){
+        const bneBushfireKey = `ov-${itemIdx++}`;
+        nextOverlayIndex.set(bneBushfireKey, brisbaneBushfireLayer);
         const bneBushfireVisible = isNodeVisible(brisbaneBushfireLayer);
         const bneBushfireToggleHTML = `<button type="button" class="ov-toggle" data-ov-key="${bneBushfireKey}" aria-pressed="${bneBushfireVisible}" title="${bneBushfireVisible ? "Hide overlay" : "Show overlay"}">${bneBushfireVisible ? "Hide" : "Show"}</button>`;
         const bneBushfireLegendHTML = await bushfireLegendHTMLFor(brisbaneBushfireLayer, geom, "Brisbane bushfire legend");
         items.push(`<li><div class="ov-title"><span class="ov-name">Bushfire overlay - Brisbane City Plan 2014</span> <span style="color:#777">(${bneBushfireCount})</span>${bneBushfireToggleHTML}</div><div style="font-size:11px;color:#667085;margin:3px 0 4px">Intersects the selected parcel.</div>${bneBushfireLegendHTML}</li>`);
-      }
-
-      const sppKey = `ov-${itemIdx++}`;
-      sideOverlayIndex.set(sppKey, sppBushfireLayer);
-      const sppDisplayNode = getSppBushfireDisplayNode();
-      let sppBushfireCount = 0;
-      try{ sppBushfireCount = geom ? await withTimeout(countFeatures(sppDisplayNode, geom), 8000, "State bushfire count") : 0; }catch{}
-      if(sppBushfireCount > 0){
-        const sppVisible = isNodeVisible(sppBushfireLayer);
-        const sppToggleHTML = `<button type="button" class="ov-toggle" data-ov-key="${sppKey}" aria-pressed="${sppVisible}" title="${sppVisible ? "Hide overlay" : "Show overlay"}">${sppVisible ? "Hide" : "Show"}</button>`;
-        const sppBushfireLegendHTML = await bushfireLegendHTMLFor(sppDisplayNode, geom, "State bushfire legend");
-        items.push(`<li><div class="ov-title"><span class="ov-name">State Bushfire prone area fallback</span> <span style="color:#777">(${sppBushfireCount})</span>${sppToggleHTML}</div><div data-spp-bushfire-status style="font-size:11px;color:#667085;margin:3px 0 4px">${sppBushfireStatusText}</div>${sppBushfireLegendHTML}</li>`);
+      }else if(geom){
+        const sppDisplayNode = getSppBushfireDisplayNode();
+        let sppBushfireCount = 0;
+        try{ sppBushfireCount = await withTimeout(countFeatures(sppDisplayNode, geom), 8000, "State bushfire count"); }catch{}
+        if (!stillCurrent()) return;
+        if(sppBushfireCount > 0){
+          const sppKey = `ov-${itemIdx++}`;
+          nextOverlayIndex.set(sppKey, sppBushfireLayer);
+          const sppVisible = isNodeVisible(sppBushfireLayer);
+          const sppToggleHTML = `<button type="button" class="ov-toggle" data-ov-key="${sppKey}" aria-pressed="${sppVisible}" title="${sppVisible ? "Hide overlay" : "Show overlay"}">${sppVisible ? "Hide" : "Show"}</button>`;
+          const sppBushfireLegendHTML = await bushfireLegendHTMLFor(sppDisplayNode, geom, "State bushfire legend");
+          items.push(`<li><div class="ov-title"><span class="ov-name">State Bushfire prone area fallback</span> <span style="color:#777">(${sppBushfireCount})</span>${sppToggleHTML}</div><div data-spp-bushfire-status style="font-size:11px;color:#667085;margin:3px 0 4px">${sppBushfireStatusText}</div>${sppBushfireLegendHTML}</li>`);
+        }
       }
       const nodes = flattenFeatureNodes().filter(n=>{
         if(keepLegacyBushfireHidden(n)) return false;
@@ -2443,6 +2445,7 @@ import {
         return !underDNTChain(n);
       });
       for (const n of nodes){
+        if (!stillCurrent()) return;
         try{
           const t = n.title || "", id = n.id || "", tg = n.portalItem?.tags || [];
           const p = nodePath(n);
@@ -2500,7 +2503,7 @@ import {
           }
           const schemeHTML = schemeLink ? `<a href="${schemeLink}" target="_blank" rel="noopener" style="font-size:12px;text-decoration:none;margin-left:6px">Planning scheme</a>` : "";
           const key = `ov-${itemIdx++}`;
-          sideOverlayIndex.set(key, n);
+           nextOverlayIndex.set(key, n);
           const isVisible = isNodeVisible(n);
           const toggleHTML = `<button type="button" class="ov-toggle" data-ov-key="${key}" aria-pressed="${isVisible}" title="${isVisible ? "Hide overlay" : "Show overlay"}">${isVisible ? "Hide" : "Show"}</button>`;
           items.push(
@@ -2513,6 +2516,8 @@ import {
           /* ignore layer errors */
         }
       }
+      if (!stillCurrent()) return;
+      sideOverlayIndex = nextOverlayIndex;
       ul.innerHTML = items.length
         ? items.join("")
         : "<li><i>No overlays intersect this parcel.</i></li>";
@@ -2578,7 +2583,7 @@ import {
             if(!stillCurrent()) return;
             await hideUnusedOverlaysFor(geom, stillCurrent);
             if(!stillCurrent()) return;
-            await updateSideOverlaySummary(geom);
+            await updateSideOverlaySummary(geom, stillCurrent);
           }catch{}
         })();
       }, 80);
@@ -2956,7 +2961,7 @@ import {
       return collectStateTransportNoiseCorridorDisplayNodes(view?.map||webmap);
     }
     /* ---------------- Flood detection + FloodWise helpers ---------------- */
-    const isFlood = (t,p="") => /\bflood\b/i.test(inText(t,p)) ||
+    const isFlood = (t,p="") => /\bflood(?:ing)?\b/i.test(inText(t,p)) ||
       /\boverland\s*flow\b/i.test(inText(t,p)) ||
       /\bstorm\s*tide\b/i.test(inText(t,p)) ||
       /\bbrisbane\s*river\b/i.test(inText(t,p)) ||
@@ -3477,7 +3482,7 @@ import {
         }catch{}
         setRpt("Collecting overlays", 55);
         const cats = geom ? await (async()=>{
-          const out={zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],bushfire:[],others:[]};
+          const out={zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],bushfire:[],flood:[],others:[]};
           const arr=[]; walkAny(view.map,(n,underDNT)=>{ if(n && (n.type==="feature"||n.type==="sublayer") && (typeof n.queryFeatures==="function" || typeof n.queryFeatureCount==="function") && !underDNT) arr.push(n); });
           const cap=(list,max)=> (max>0 && list.length>max) ? list.slice(0,max) : list;
           for(const n of arr){
@@ -3491,13 +3496,14 @@ import {
               else if(isUtility(t,n.id,n.portalItem?.tags||[]) || isWaterOrSewer(p)) out.utilities.push(n);
               else if(isAcid(t,p)) out.acid.push(n);
               else if(isNoise(t,p)) out.noise.push(n);
+              else if(isFlood(t,p)) out.flood.push(n);
               else if(isTransport(t,p)) out.transport.push(n);
               else if(isAir(t,p)) out.air.push(n);
               else if(isBushfire(t,p)) continue;
               else out.others.push(n);
             }catch{}
           }
-          const overlayHits = out.zoning.length + out.utilities.length + out.acid.length + out.transport.length + out.air.length + out.noise.length + out.bushfire.length + out.others.length;
+          const overlayHits = out.zoning.length + out.utilities.length + out.acid.length + out.transport.length + out.air.length + out.noise.length + out.bushfire.length + out.flood.length + out.others.length;
           heavyOverlayLoad = (!isFastMode) && overlayHits >= HEAVY_OVERLAY_THRESHOLD;
           if(heavyOverlayLoad){
             maxLegendCap = Math.min(maxLegendCap, HEAVY_MAX_LEGEND_FEATURES);
@@ -3511,7 +3517,7 @@ import {
           out.transport = cap(out.transport, transportCap);
           out.others = cap(out.others, maxOtherCap);
           return out;
-        })() : {zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],others:[]};
+        })() : {zoning:[],utilities:[],acid:[],transport:[],air:[],noise:[],flood:[],others:[]};
         currentReportOptions = { fast: isFastMode || heavyOverlayLoad, maxLegend: maxLegendCap, maxOther: maxOtherCap };
         // --- Detect flood overlays and resolve FloodWise link ---
         let hasFlood = false;
@@ -3521,7 +3527,7 @@ import {
           const floodCount = geom ? await sumCounts(floodNodes, geom) : 0;
           hasFlood = floodCount > 0;
         }catch{ hasFlood = false; }
-        if(geom){
+        if(hasFlood && geom){
           try{
             const holding = await withTimeout(resolveFloodwiseHolding({
               geom,
@@ -3532,9 +3538,9 @@ import {
             floodFWPRUrl = buildFWPRUrl(holding);
             if(floodFWPRUrl){ warmFloodwiseReport(floodFWPRUrl); }
           }catch{}
-        }
-        if(!floodFWPRUrl){
-          floodFWPRUrl = "https://fam.brisbane.qld.gov.au/?dlg=DirectFWPR&page=entry-screen-skip";
+          if(!floodFWPRUrl){
+            floodFWPRUrl = "https://fam.brisbane.qld.gov.au/?dlg=DirectFWPR&page=entry-screen-skip";
+          }
         }
         const shots=[];
         const skipMinor = isFastMode || heavyOverlayLoad;
@@ -3558,11 +3564,9 @@ import {
               }
             }
           }],
-          // Flood Awareness snapshot
-          ["Flood", async()=>{
-            const all = collectAllFloodDisplayNodes();
-            if(all.length && geom){
-              const s = await screenshotFor(all,"Flood Awareness",geom,false,{forceAllVisible:true});
+          ["Flood overlays", async()=>{
+            for(const layer of cats.flood){
+              const s = await screenshotFor([layer],layer.title || "Flood overlay",geom);
               if(s) shots.push(s);
             }
           }],

@@ -2989,8 +2989,7 @@ export function composeLandscapePropertyReport({
       const esc=htmlEsc;
       const scaleHTML=typeof renderScale==="function" ? renderScale : (shot=>shot?.scaleText ? `<div class="map-scale">${esc(shot.scaleText)}</div>` : "");
       const makePlanningLink=typeof planningLink==="function" ? planningLink : (()=>null);
-      const currentFloodUrl=floodUrl||null;
-      const showFloodWise=!!currentFloodUrl;
+      const showFloodWise=hasFlood===true && !!floodUrl;
       const resolvedAddress=formatReportAddress(address);
       const safeAddress=resolvedAddress || (lot && lot!=="--" ? `Lot ${lot}, ${council}` : "Property report");
       const displayAddress=resolvedAddress || "Address unavailable";
@@ -3096,7 +3095,7 @@ export function composeLandscapePropertyReport({
         summaryItems.push({title:"Development application search",note:"Open the council property and application search",href:currentDaSearchUrl,external:true});
       }
       if(showFloodWise){
-        summaryItems.push({title:"FloodWise property search",note:"Open the FloodWise property search or resolved report",href:currentFloodUrl,external:true});
+        summaryItems.push({title:"FloodWise property search",note:"Open the FloodWise property search or resolved report",href:floodUrl,external:true});
       }
       supplementalPages.filter(page=>page.summary!==false).forEach(page=>summaryItems.push({
         title:page.summaryTitle||page.title,
@@ -3135,15 +3134,13 @@ export function composeLandscapePropertyReport({
         );
       });
       if(showFloodWise){
-        const floodIntro=hasFlood
-          ? `Flood mapping affects this parcel. Use ${esc(floodAuthority||council||"the relevant authority")}'s current FloodWise Property Report for development and floor-level decisions.`
-          : `Search ${esc(floodAuthority||council||"the relevant authority")}'s current FloodWise Property Report for property-specific flood planning information.`;
+        const floodIntro=`Flood mapping affects this parcel. Use ${esc(floodAuthority||council||"the relevant authority")}'s current FloodWise Property Report for development and floor-level decisions.`;
         out.push(
           "<section class='report-page flood-page' id='floodwise'>",pageHeader(),
             "<main class='page-content'><h1 class='page-title'>FloodWise Property Report</h1><div class='flood-copy'>",
               "<p>",floodIntro,"</p>",
               "<p>The map snapshots in this Lot Companion report are indicative only.</p>",
-              "<a class='flood-link' target='_blank' rel='noopener' href='",esc(currentFloodUrl),"'>Open FloodWise Report</a>",
+              "<a class='flood-link' target='_blank' rel='noopener' href='",esc(floodUrl),"'>Open FloodWise Report</a>",
             "</div></main>",pageFooter(),
           "</section>"
         );

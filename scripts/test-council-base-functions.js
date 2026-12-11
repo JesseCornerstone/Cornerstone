@@ -261,6 +261,17 @@ async function main() {
     interactiveMapUrl: interactiveUrl
   };
   const report = hub.composeLandscapePropertyReport(reportOptions);
+  const floodUrl = 'https://example.test/floodwise';
+  const noFloodReport = hub.composeLandscapePropertyReport({ ...reportOptions, hasFlood: false, floodUrl });
+  assert.equal(noFloodReport, report, 'A FloodWise URL alone must not change a report.');
+  const floodReport = hub.composeLandscapePropertyReport({ ...reportOptions, hasFlood: true, floodUrl });
+  assert.match(floodReport, /id='floodwise'/);
+  assert.match(floodReport, /FloodWise property search/);
+  assert.match(floodReport, /href='https:\/\/example\.test\/floodwise'/);
+  assert.equal(
+    (floodReport.match(/<section class='report-page/g) || []).length,
+    (report.match(/<section class='report-page/g) || []).length + 1
+  );
   assert.doesNotMatch(report, /id='interactivePropertyMapFrame'/);
   assert.doesNotMatch(report, /interactive-map-frame|Loading interactive map|Open full map/);
   assert.doesNotMatch(report, /MBRC\.html\?interactiveMap=1/);

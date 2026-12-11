@@ -8,6 +8,8 @@ import {
   addTriggeredStateHeritageReportSection,
   backgroundFactor,
   composeLandscapePropertyReport,
+  createCouncilBasemapGallery,
+  createCouncilMapLegend,
   formatPropertyReportTitle,
   queryQueenslandCadastralData,
   checkToken,
@@ -66,6 +68,7 @@ import {
     import Home from "https://js.arcgis.com/4.34/@arcgis/core/widgets/Home.js";
     import LayerList from "https://js.arcgis.com/4.34/@arcgis/core/widgets/LayerList.js";
     import Legend from "https://js.arcgis.com/4.34/@arcgis/core/widgets/Legend.js";
+    import Basemap from "https://js.arcgis.com/4.34/@arcgis/core/Basemap.js";
     import BasemapGallery from "https://js.arcgis.com/4.34/@arcgis/core/widgets/BasemapGallery.js";
     import Fullscreen from "https://js.arcgis.com/4.34/@arcgis/core/widgets/Fullscreen.js";
     import MediaLayer from "https://js.arcgis.com/4.34/@arcgis/core/layers/MediaLayer.js";
@@ -1245,8 +1248,8 @@ view.ui.add(new Home({view}),"top-left");
     view.ui.add(utilToggleBtn,{position:"top-right",index:1});
 
 
-    view.ui.add(new Expand({view,content:new Legend({view}),expandIconClass:"esri-icon-legend"}),"top-right");
-    view.ui.add(new Expand({view,content:new BasemapGallery({view}),expandIconClass:"esri-icon-basemap"}),"top-right");
+    view.ui.add(new Expand({view,content:createCouncilMapLegend(view, Legend),expandIconClass:"esri-icon-legend"}),"top-right");
+    view.ui.add(new Expand({view,content:createCouncilBasemapGallery(view, BasemapGallery, Basemap),expandIconClass:"esri-icon-basemap"}),"top-right");
     view.ui.add(new Fullscreen({view}),"top-right");
 
     /* --- Search widget --- */

@@ -1200,10 +1200,6 @@ body.modal-locked{
   object-fit: cover;
   object-position: center center;
   border-radius: 0;
-  /* Render the source photo directly. Animated CSS filters can force the
-     browser through a lower-precision compositing surface and posterize
-     gradients or fine detail. */
-  filter: none;
   image-rendering: auto;
   transform: none;
 }
@@ -1241,10 +1237,21 @@ body.modal-locked{
   outline-offset: 3px;
 }
 
-.only-landing-body .tile-card:hover img,
-.only-landing-body .tile-card:focus-visible img {
-  filter: none;
-  transform: none;
+@media (any-hover: hover) {
+  .only-landing-body .tile-card img {
+    filter: grayscale(1);
+    transition: filter 220ms ease;
+  }
+
+  .only-landing-body .tile-card:is(:hover, :focus-visible) img {
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .only-landing-body .tile-card img {
+    transition: none;
+  }
 }
 
 .only-landing-body .tile-card:hover .tile-body,

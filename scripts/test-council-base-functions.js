@@ -45,6 +45,55 @@ async function main() {
   assert.equal(legacyFfdiLayer.listMode, 'hide');
   assert.ok(!organizedMap.layers.includes(legacyFfdiLayer), 'Legacy FFDI layers must stay out of the site layer list.');
 
+  const addressLayer = { title: 'Addresses', visible: true, legendEnabled: true };
+  const parcelService = {
+    title: 'QSpatial Land Parcel Property Framework',
+    visible: true,
+    legendEnabled: true,
+    sublayers: [addressLayer]
+  };
+  const internalGroup = { title: 'DO NOT TOUCH', layers: [parcelService] };
+  const zoningLayer = { title: 'Zoning', visible: true, legendEnabled: true };
+  const legendMap = { layers: [internalGroup, zoningLayer] };
+  let onLayerViewCreate;
+  const legendView = {
+    map: legendMap,
+    on(event, callback) {
+      assert.equal(event, 'layerview-create');
+      onLayerViewCreate = callback;
+      return { remove() {} };
+    }
+  };
+  class MockLegend {
+    constructor(options) { this.options = options; }
+    addHandles(handle) { this.handle = handle; }
+  }
+  const legend = hub.createCouncilMapLegend(legendView, MockLegend);
+  assert.equal(legend.options.view, legendView);
+  assert.equal(legend.options.respectLayerVisibility, true);
+  assert.equal(parcelService.legendEnabled, false);
+  assert.equal(addressLayer.legendEnabled, false);
+  assert.equal(zoningLayer.legendEnabled, true);
+  const lateSublayer = { title: 'Cadastral Natural Boundaries', visible: true, legendEnabled: true };
+  parcelService.sublayers.push(lateSublayer);
+  onLayerViewCreate();
+  assert.equal(lateSublayer.legendEnabled, false);
+  assert.ok([parcelService, addressLayer, lateSublayer, zoningLayer].every(layer => layer.visible));
+  assert.deepEqual(legendMap.layers, [internalGroup, zoningLayer]);
+
+  class MockBasemapGallery {
+    constructor(options) { this.options = options; }
+  }
+  class MockBasemap {
+    constructor({ portalItem }) { this.portalItem = portalItem; }
+  }
+  const basemapGallery = hub.createCouncilBasemapGallery(legendView, MockBasemapGallery, MockBasemap);
+  assert.equal(basemapGallery.options.view, legendView);
+  assert.deepEqual(basemapGallery.options.source.map(basemap => basemap.portalItem.id), [
+    '979c6cc89af9449cbeb5342a439c6a76',
+    '86265e5a4bbb4187a59719cf134e0018'
+  ]);
+
   class MockFeatureLayer {
     constructor(options) {
       Object.assign(this, options);

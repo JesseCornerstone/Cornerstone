@@ -1677,7 +1677,7 @@
       const label = String(node.title || node.name || node.id || '').trim();
       const path = [parentPath, label].filter(Boolean).join(' / ');
       const matches = inheritedMatch || isTransportNoiseCorridorNode(node, path);
-      const children = nativeLayerChildren(node);
+      const children = mapLayerChildren(node);
       if (children.length) {
         children.forEach(child => visit(child, matches, path));
         return;
@@ -2091,7 +2091,7 @@
   const isNativeParcelReferenceLayer = node =>
     !!node && NATIVE_PARCEL_REFERENCE_PATTERN.test(nativeParcelReferenceText(node));
 
-  const nativeLayerChildren = node => {
+  const mapLayerChildren = node => {
     const children = [];
     for (const key of ['layers', 'sublayers']) {
       const collection = node?.[key];
@@ -2104,6 +2104,41 @@
     }
     return children;
   };
+
+  const isInternalLegendLayer = node => {
+    const title = String(node?.title || '').trim().replace(/\s+/g, ' ');
+    return /\bdo[\s_-]*not[\s_-]*touch\b/i.test(title) ||
+      /^(?:(?:qspatial )?land parcel property framework|addresses|land parcels|cadastral natural boundaries)$/i.test(title) ||
+      /\/(?:QSCF_)?LandParcelPropertyFramework\/(?:MapServer|FeatureServer)(?:[/?#]|$)/i.test(node?.url || '');
+  };
+
+  function createCouncilMapLegend(view, Legend) {
+    const hideInternalEntries = (node, parentExcluded = false) => {
+      if (!node) return;
+      const excluded = parentExcluded || isInternalLegendLayer(node);
+      if (excluded && 'legendEnabled' in node && node.legendEnabled !== false) {
+        node.legendEnabled = false;
+      }
+      mapLayerChildren(node).forEach(child => hideInternalEntries(child, excluded));
+    };
+    const refresh = () => hideInternalEntries(view.map);
+    refresh();
+    const legend = new Legend({ view, respectLayerVisibility: true });
+    // Portal-backed layers can populate their children as their layer views load.
+    legend.addHandles(view.on('layerview-create', refresh));
+    return legend;
+  }
+
+  function createCouncilBasemapGallery(view, BasemapGallery, Basemap) {
+    return new BasemapGallery({
+      view,
+      source: [
+        // Light Gray Canvas and Imagery Hybrid, from Esri's public basemap items.
+        new Basemap({ portalItem: { id: '979c6cc89af9449cbeb5342a439c6a76' } }),
+        new Basemap({ portalItem: { id: '86265e5a4bbb4187a59719cf134e0018' } })
+      ]
+    });
+  }
 
   const enableNativeParcelNode = node => {
     if (!node) return;
@@ -2144,7 +2179,7 @@
         enableNativeParcelNode(node);
         active.push(node);
       }
-      nativeLayerChildren(node).forEach(child => visit(child, isParcelReference));
+      mapLayerChildren(node).forEach(child => visit(child, isParcelReference));
     };
     visit(root);
     return active;
@@ -2984,8 +3019,8 @@
         const stateReportShots=scopedReportShots.filter(shot=>shot.mappingScope==="state");
         const reportShots=[...localReportShots,...stateReportShots];
         const mappingSections=[
-          {id:"local-mapping",title:"Local Mapping",description:"Council planning scheme maps and locally sourced overlays.",shots:localReportShots},
-          {id:"state-mapping",title:"State Mapping",description:"Queensland Government mapping and statewide datasets.",shots:stateReportShots}
+          {id:"local-mapping",title:"Local Mapping",shots:localReportShots},
+          {id:"state-mapping",title:"State Mapping",shots:stateReportShots}
         ];
         const totalPages=2+supplementalPages.length+(showFloodWise?1:0)+reportShots.length+mappingSections.length+1;
         let pageNumber=0;
@@ -3017,7 +3052,7 @@
           ".cover-head{display:flex;justify-content:space-between;align-items:flex-start;font-size:8px;color:#b8b8b8}.cover-head img{display:block;width:34mm;height:auto}",
           ".cover-title{align-self:center;max-width:152mm;margin-bottom:9mm}.cover-title h1{margin:0;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.5px}.cover-rule{width:10mm;height:1mm;margin:8mm 0 6mm;background:#fff}.cover-tagline{margin:0;font-size:18px;font-weight:400;color:#ededed}",
           ".cover-credits{display:grid;grid-template-columns:10mm auto;grid-auto-rows:10mm;align-items:center;column-gap:2mm;font-size:9px;color:#bdbdbd}.cover-credit-icon{width:9mm;height:9mm;border-radius:50%;display:grid;place-items:center;background:#fff;color:#000;font-size:17px;font-weight:800}.cover-credit-icon.brand{border-radius:1.5mm;background:var(--blue);overflow:hidden}.cover-credit-icon.brand img{width:100%;height:100%;object-fit:cover}.cover-credits strong{display:block;color:#fff;font-size:10px;line-height:1.05}",
-          ".mapping-section-page{padding:10mm 11mm 13mm;background:#000;color:#fff;grid-template-rows:18mm minmax(0,1fr) 8mm}.mapping-section-head{display:flex;justify-content:space-between;align-items:flex-start;font-size:8px;color:#b8b8b8}.mapping-section-head img{display:block;width:34mm;height:auto}.mapping-section-title{align-self:center;max-width:180mm;margin-bottom:9mm}.mapping-section-title h1{margin:0;font-size:38px;line-height:1;font-weight:800;letter-spacing:-.6px}.mapping-section-title p{margin:6mm 0 0;font-size:16px;font-weight:400;color:#d7d7d7}.mapping-section-page .page-footer{border-top:.25mm solid #303030}",
+          ".mapping-section-page{padding:10mm 11mm 13mm;background:#000;color:#fff;grid-template-rows:18mm minmax(0,1fr) 8mm}.mapping-section-head{display:flex;justify-content:space-between;align-items:flex-start;font-size:8px;color:#b8b8b8}.mapping-section-head img{display:block;width:34mm;height:auto}.mapping-section-title{align-self:center;max-width:180mm;margin-bottom:9mm}.mapping-section-title h1{margin:0;font-size:38px;line-height:1;font-weight:800;letter-spacing:-.6px}.mapping-section-page .page-footer{border-top:.25mm solid #303030}",
           ".page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:10mm;font-size:8px;font-weight:700;white-space:nowrap}.page-header img{display:block;width:32mm;height:auto}.page-header div{padding-top:2.5mm;text-align:right;overflow:hidden;text-overflow:ellipsis}",
           ".page-footer{position:absolute;left:0;right:0;bottom:0;height:10mm;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:8mm;background:#000;color:#fff;font-size:7.5px;font-weight:400}.page-footer span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.page-footer span:last-child{flex:0 0 auto}",
           ".page-content{min-height:0;display:flex;flex-direction:column}.page-title{margin:3.5mm 0 3mm;font-size:23px;line-height:1;font-weight:800;letter-spacing:-.25px}",
@@ -3138,7 +3173,7 @@
             "<section class='report-page mapping-section-page' id='",section.id,"'>",
               titlePageBackground,
               "<div class='mapping-section-head'><img src='",logoWhite,"' alt='Lot Companion'><span>",esc(safeAddress),"</span></div>",
-              "<div class='mapping-section-title'><h1>",section.title,"</h1><div class='cover-rule'></div><p>",section.description,"</p></div>",
+              "<div class='mapping-section-title'><h1>",section.title,"</h1><div class='cover-rule'></div></div>",
               "<div></div>",pageFooter(),
             "</section>"
           );
@@ -3310,6 +3345,7 @@
   const { default: Home } = await import("https://js.arcgis.com/4.30/@arcgis/core/widgets/Home.js");
   const { default: LayerList } = await import("https://js.arcgis.com/4.30/@arcgis/core/widgets/LayerList.js");
   const { default: Legend } = await import("https://js.arcgis.com/4.30/@arcgis/core/widgets/Legend.js");
+  const { default: Basemap } = await import("https://js.arcgis.com/4.30/@arcgis/core/Basemap.js");
   const { default: BasemapGallery } = await import("https://js.arcgis.com/4.30/@arcgis/core/widgets/BasemapGallery.js");
   const { default: Fullscreen } = await import("https://js.arcgis.com/4.30/@arcgis/core/widgets/Fullscreen.js");
   const reactiveUtils = await import("https://js.arcgis.com/4.30/@arcgis/core/core/reactiveUtils.js");
@@ -3907,8 +3943,8 @@
       });
 
 
-      view.ui.add(new Expand({view,content:new Legend({view}),expandIconClass:"esri-icon-legend"}),"top-right");
-      view.ui.add(new Expand({view,content:new BasemapGallery({view}),expandIconClass:"esri-icon-basemap"}),"top-right");
+      view.ui.add(new Expand({view,content:createCouncilMapLegend(view, Legend),expandIconClass:"esri-icon-legend"}),"top-right");
+      view.ui.add(new Expand({view,content:createCouncilBasemapGallery(view, BasemapGallery, Basemap),expandIconClass:"esri-icon-basemap"}),"top-right");
       view.ui.add(new Fullscreen({view}),"top-right");
       const search=new Search({view,includeDefaultSources:true,popupEnabled:true,allPlaceholder:"Search address"});
       view.ui.add(search,{position:"top-right",index:0});

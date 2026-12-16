@@ -3115,8 +3115,10 @@ async function updateSideOverlaySummary(geom){
           if(probe){ const info=parcelInfoFromFeature(probe); geom=probe.geometry; ({lotText,areaText,classText,addressText,councilText}=info); lastParcelInfo={feature:probe,...info}; }
         }
         setRpt("Parcel located", 18, "rptS1");
+        let setbackResults = null;
 
         if(geom){
+          const parcelInfo = lastParcelInfo;
           setRpt("Resolving address…", 25);
           try{ addressText=await resolveBestAddress(geom,lastParcelInfo.feature,lastParcelInfo.addressText); }catch{}
           setRpt("Address resolved", 35, "rptS2");
@@ -3124,6 +3126,7 @@ async function updateSideOverlaySummary(geom){
           setRpt("Resolving setback rules...", 38);
           try{
             lastMbrcSetbackContext = await resolveMbrcSetbackContext(geom);
+            setbackResults = calculateMbrcSetbacks(parcelInfo.feature, { info: parcelInfo, context: lastMbrcSetbackContext });
             updateMbrcSetbacksPanel();
           }catch{}
         }
@@ -3237,6 +3240,7 @@ async function updateSideOverlaySummary(geom){
           generatedAt:new Date(),
           baseShot,
           shots,
+          setbackResults,
           qscfData,
           hasFlood:false,
           floodUrl:null,

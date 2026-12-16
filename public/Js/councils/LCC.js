@@ -1852,8 +1852,10 @@ view.ui.add(new Home({view:view}),"top-left");
           }
         }
         setRpt("Parcel located", 18, "rptS1");
+        let setbackResults = null;
 
         if(geom){
+          const parcelInfo = lastParcelInfo;
           setRpt("Resolving address...", 25);
           try{ addressText=await resolveBestAddress(geom,lastParcelInfo.feature); }catch(e){}
           setRpt("Address resolved", 35, "rptS2");
@@ -1861,6 +1863,7 @@ view.ui.add(new Home({view:view}),"top-left");
           setRpt("Resolving setback rules...", 38);
           try{
             lastLccSetbackContext = await resolveLccSetbackContext(geom);
+            setbackResults = calculateLccSetbacks(parcelInfo.feature, { info: parcelInfo, context: lastLccSetbackContext });
             updateLccSetbacksPanel();
           }catch(e){}
         }
@@ -1951,6 +1954,7 @@ view.ui.add(new Home({view:view}),"top-left");
           generatedAt:new Date(),
           baseShot,
           shots,
+          setbackResults,
           qscfData,
           hasFlood:false,
           floodUrl:null,

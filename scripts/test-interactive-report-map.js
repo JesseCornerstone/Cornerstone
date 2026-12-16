@@ -68,6 +68,22 @@ async function main() {
           legendHTML: '<div class="row">Test zone</div>'
         }],
         detailPages: [],
+        setbackResults: {
+          classLabel: 'Standard lot & Residential',
+          wallHeight: 5.5,
+          rows: [
+            { boundary: 'Primary frontage', value: '4.5 m', detail: 'Applies to the ground storey.' },
+            ...Array.from({ length: 9 }, (_, index) => ({
+              boundary: `Setback condition ${index + 1}`,
+              value: 'Confirm applicable clearance',
+              detail: 'The clearance depends on the selected parcel, the proposal and which boundary the structure faces. Confirm the applicable planning scheme provision.'
+            })),
+            { boundary: 'Rear boundary', value: '3 m', detail: 'Check the approved building envelope.' }
+          ],
+          notes: ['Confirm the dimensions against the survey plan.'],
+          sourceLabel: 'Council setback source',
+          sourceUrl: `${testOrigin}/setback-source`
+        },
         interactiveMapUrl
       });
       document.open();
@@ -125,6 +141,9 @@ async function main() {
     assert.equal(screenResult.openFullMapCount, 0);
     assert.equal(screenResult.liveMapRequestCount, 0);
     assert.notEqual(screenResult.exportBarDisplay, 'none');
+    assert.match(await page.$eval('#summary a[href="#setbacks"]', link => link.textContent), /Setbacks/);
+    assert.equal(await page.$$eval('#setbacks tbody tr', rows => rows.length), 11);
+    assert.match(await page.$eval('#setbacks .report-setback-context', context => context.textContent), /Standard lot & Residential.*5\.5 m/);
 
     const panzoom = await page.$('#propertyMapImage');
     await panzoom.evaluate(element => element.scrollIntoView({ block: 'center' }));
@@ -195,6 +214,13 @@ async function main() {
     assert.equal(Buffer.from(pdf).subarray(0, 5).toString('ascii'), '%PDF-');
     PDFJS.disableWorker = true;
     const pdfDocument = await PDFJS.getDocument(Buffer.from(pdf));
+    const setbackPage = await pdfDocument.getPage(4);
+    // PDF.js can split text in the report's variable font into individual glyphs.
+    const setbackText = (await setbackPage.getTextContent()).items.map(item => item.str).join('').replace(/\s/g, '');
+    assert.match(setbackText, /Setbacks.*Primaryfrontage.*4\.5m.*Rearboundary.*3m/);
+    assert.match(setbackText, /Confirmthedimensionsagainstthesurveyplan/);
+    assert.match(setbackText, /Councilsetbacksource/);
+    assert.ok((await setbackPage.getAnnotations()).some(annotation => annotation.url === `${origin}/setback-source`));
     const pdfLinks = [];
     for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
       const pdfPage = await pdfDocument.getPage(pageNumber);

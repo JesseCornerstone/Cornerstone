@@ -2973,6 +2973,38 @@
     return STATE_REPORT_MAPPING_PATTERN.test(searchableText) ? "state" : "local";
   };
 
+  function buildSetbackReportPage(results) {
+    const rows = results?.rows || [];
+    const notes = results?.notes || [];
+    const primarySource = results?.sourceLabel ? [{ label: results.sourceLabel, url: results.sourceUrl }] : [];
+    const sources = results?.sources?.length ? results.sources : primarySource;
+    const hasResults = rows.length > 0;
+    const context = [results?.classLabel].filter(Boolean);
+    if (Number.isFinite(results?.wallHeight) && !rows.some(row => /^wall height(?: used)?$/i.test(row.boundary))) {
+      context.push(`Wall height used: ${results.wallHeight.toLocaleString('en-AU')} m`);
+    }
+
+    return {
+      id: 'setbacks',
+      title: 'Setbacks',
+      kind: 'setbacks',
+      summaryNote: hasResults ? 'View indicative setbacks and conditions' : 'Results unavailable for this parcel',
+      html: [
+        context.length ? `<p class="report-setback-context">${htmlEsc(context.join(' · '))}</p>` : '',
+        hasResults ? `<table class="report-setback-table" aria-label="Indicative setback results">
+          <thead><tr><th scope="col">Boundary or item</th><th scope="col">Result</th><th scope="col">Conditions</th></tr></thead>
+          <tbody>${rows.map(row => `<tr><th scope="row">${htmlEsc(row.boundary || row.label)}</th>
+            <td>${htmlEsc(row.value)}</td><td>${htmlEsc(row.detail)}</td></tr>`).join('')}</tbody>
+        </table>` : '<p>Setback results are unavailable for this parcel.</p>',
+        notes.length ? `<div class="report-setback-notes"><h2>Assessment notes</h2>
+          <ul>${notes.map(note => `<li>${htmlEsc(note)}</li>`).join('')}</ul></div>` : '',
+        sources.length ? `<div class="report-setback-sources"><h2>Sources</h2><ul>${sources.map(source =>
+          `<li>${source.url ? `<a href="${htmlEsc(source.url)}" target="_blank" rel="noopener">${htmlEsc(source.label)}</a>` : htmlEsc(source.label)}</li>`
+        ).join('')}</ul></div>` : ''
+      ].join('')
+    };
+  }
+
   function composeLandscapePropertyReport({
         title,
         address,
@@ -2984,6 +3016,7 @@
         baseShot,
         shots,
         detailPages,
+        setbackResults,
         qscfData,
         hasFlood,
         floodUrl,
@@ -3011,6 +3044,7 @@
           ...page,
           id:page.id||`detail-${slug(page.title)||index+1}`
         }));
+        if(setbackResults!==undefined) supplementalPages.unshift(buildSetbackReportPage(setbackResults));
         const scopedReportShots=(Array.isArray(shots)?shots:[])
           .filter(Boolean)
           .map(shot=>({...shot,mappingScope:propertyReportMappingScope(shot)}));
@@ -3061,10 +3095,14 @@
           ".overlay-page .page-title{margin-top:5mm;margin-bottom:4mm}.overlay-actions{display:flex;gap:2mm;margin-bottom:3mm}.action-link{display:inline-flex;align-items:center;min-height:6mm;padding:.8mm 2.4mm;border:.3mm solid #777;border-radius:4mm;text-decoration:none;font-size:8px;font-weight:700;background:#fff}.overlay-layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(55mm,.8fr);gap:4mm;min-height:0;flex:1}.overlay-map{position:relative;min-height:0;border-radius:4mm;overflow:hidden;background:#e8eaed}.overlay-map>img{display:block;width:100%;height:100%;object-fit:cover}.overlay-map .map-scale{position:absolute;right:3mm;bottom:2.5mm;margin:0;padding:1mm 1.6mm;border-radius:1mm;background:rgba(255,255,255,.9);font-size:7.5px;color:#111}.report-panzoom{touch-action:none;cursor:grab;outline:none}.report-panzoom.is-dragging{cursor:grabbing}.report-panzoom:focus-visible{box-shadow:0 0 0 .8mm rgba(32,84,212,.55)}.report-panzoom-image{transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}.panzoom-hint{position:absolute;z-index:3;left:2.5mm;top:2.5mm;padding:1.2mm 1.7mm;border-radius:2mm;background:rgba(255,255,255,.92);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.15);font-size:7px;font-weight:700;pointer-events:none}.panzoom-controls{position:absolute;z-index:4;right:2.5mm;top:2.5mm;display:flex;align-items:center;gap:.8mm;padding:1mm;border-radius:2mm;background:rgba(255,255,255,.94);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.18)}.panzoom-controls button{width:7mm;height:7mm;padding:0;border:.3mm solid #8d9299;border-radius:1.5mm;background:#fff;color:#111;font:800 13px/1 'Hanken Grotesk',Arial,sans-serif;cursor:pointer}.panzoom-controls button:hover,.panzoom-controls button:focus-visible{border-color:#2054d4;background:#eef3ff}.panzoom-controls .panzoom-reset{width:auto;min-width:12mm;padding:0 1.6mm;font-size:7px}.panzoom-level{min-width:10mm;text-align:center;font-size:7px;font-weight:800}",
           ".legend-panel{min-height:0;padding:3mm;border:.3mm solid var(--line);border-radius:3mm;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable;font-size:9px}.legend-heading{position:sticky;top:-3mm;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:3mm;margin:-3mm -3mm 2mm;padding:2.2mm 3mm;background:#fff;border-bottom:.3mm solid var(--line);font-size:9px}.legend-heading span{color:var(--muted);font-size:7px;font-weight:500}.legend-panel .leg{font-size:8px;line-height:1.3}.legend-panel .row{display:flex;align-items:center;gap:2mm;margin:1.5mm 0}.legend-panel .swbox{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:5mm;height:4.5mm;padding:.3mm;border:.3mm solid #9aa0a6;border-radius:.8mm;overflow:hidden;background:#fff}.legend-panel .swbox img,.legend-panel .swbox svg,.legend-panel .swbox canvas{width:100%;height:100%;display:block;object-fit:contain}.dense-legend .leg{font-size:7.2px;line-height:1.2}.dense-legend .row{margin:.9mm 0}.note{display:block;margin:0 0 3mm;padding:2.5mm;border-radius:2mm;background:#f1f2f4;font-size:9px;font-weight:700}",
           ".detail-panel{min-height:0;overflow-y:auto;padding:3mm;border:.3mm solid var(--line);border-radius:3mm;font-size:9px}.detail-panel table{width:100%;border-collapse:collapse}.detail-panel th,.detail-panel td{padding:2mm;border-top:.3mm solid var(--line);vertical-align:top;text-align:left}.detail-panel tbody th{width:30%;color:var(--muted)}.detail-panel thead th{width:auto;color:var(--ink)}.detail-panel section+section{margin-top:3mm}.detail-panel p{margin:0 0 3mm}.detail-panel ul{margin:2mm 0;padding-left:6mm}.detail-panel li{margin:1.5mm 0}.detail-panel a{font-weight:700}",
-          ".setback-page{break-inside:avoid-page;page-break-inside:avoid}.setback-page .page-content{min-height:0;overflow:hidden}.setback-page .page-title{flex:0 0 auto;margin-top:5mm;margin-bottom:4mm}.setback-page .detail-panel{min-height:0;max-height:100%;padding:0;border:0;overflow:hidden}.setback-guide{display:flex;min-height:0;max-height:100%;height:100%;flex-direction:column;gap:3mm;overflow:hidden}.setback-intro{display:flex;flex:0 0 auto;align-items:flex-start;justify-content:space-between;gap:8mm;padding:3mm 4mm;border-left:1.2mm solid var(--blue);background:#f1f4f8}.setback-intro p{max-width:128mm;margin:0;font-size:10px;line-height:1.35;color:#3f454d;overflow-wrap:anywhere}.setback-intro .setback-lead{font-size:13px;font-weight:800;color:#050505}.setback-context{display:grid;flex:0 0 auto;grid-template-columns:repeat(5,minmax(0,1fr));gap:2mm}.setback-context>div{min-width:0;padding:2.3mm 2.6mm;border:.3mm solid var(--line);border-radius:2mm;background:#fff;break-inside:avoid;page-break-inside:avoid}.setback-context span{display:block;margin-bottom:1mm;color:var(--muted);font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.25px}.setback-context strong{display:block;font-size:11px;line-height:1.2;overflow-wrap:anywhere}.setback-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;grid-auto-rows:minmax(0,1fr);align-content:stretch;gap:2mm;min-height:0;flex:1;overflow:hidden}.setback-card{min-width:0;min-height:0;padding:2.7mm 3.2mm;border:.3mm solid var(--line);border-radius:2mm;background:#fff;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.setback-card h2{margin:0 0 1mm;color:#353b43;font-size:9.5px;font-weight:800;overflow-wrap:anywhere}.setback-card .setback-value{font-size:14.5px;line-height:1.08;font-weight:800;overflow-wrap:anywhere}.setback-card p{margin:1.2mm 0 0;font-size:9px;line-height:1.3;color:#4f555d;overflow-wrap:anywhere;hyphens:auto}.setback-dense .setback-card{padding:2.3mm 2.8mm}.setback-dense .setback-card p{font-size:8.5px;line-height:1.24}.setback-support-page{justify-content:flex-start}.setback-notes{min-height:0;padding:3mm;border-radius:2mm;background:#f3f4f5;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.setback-notes h2,.setback-sources h2{margin:0 0 2mm;font-size:11px}.setback-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2mm}.setback-check-grid p{min-width:0;margin:0;padding:2.5mm;border:.3mm solid #d1d4d8;border-radius:2mm;background:#fff;font-size:9.5px;line-height:1.35;color:#454a51;overflow-wrap:anywhere;hyphens:auto;break-inside:avoid;page-break-inside:avoid}.setback-sources{flex:0 0 auto;padding:3mm;border:.3mm solid var(--line);border-radius:2mm;font-size:9px;line-height:1.35;color:#454a51;overflow:hidden;break-inside:avoid;page-break-inside:avoid}.setback-source-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5mm 4mm}.setback-source-list a,.setback-source-list span{min-width:0;padding:2mm;border-radius:1.5mm;background:#f1f4f8;font-weight:700;color:#124fae;overflow-wrap:anywhere;text-decoration:none}",
+          ".setback-page{break-inside:avoid-page}.setback-page .page-title{flex:0 0 auto;margin:5mm 0 4mm}.setback-page .detail-panel{padding:0;border:0;font-size:11px;line-height:1.28}",
+          ".setback-page .report-setback-context{padding:2.4mm 3mm;margin:0 0 3mm;border-left:1mm solid var(--blue);background:#f1f4f8;font-weight:700}",
+          ".setback-page .report-setback-table{table-layout:fixed;border:1px solid #c5ccd6}.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding:1.45mm 2.4mm;border-top:1px solid #dce1e8;line-height:1.24;overflow-wrap:anywhere}",
+          ".report-setback-table thead{background:#17243a;color:#fff}.setback-page .report-setback-table thead th{color:inherit}.report-setback-table thead th:first-child{width:23%}.report-setback-table thead th:nth-child(2){width:25%}.setback-page .report-setback-table tbody th{color:var(--ink)}.report-setback-table tbody td:nth-child(2){font-weight:800}.report-setback-table tbody td:last-child{color:#404957}.report-setback-table tbody tr:nth-child(even){background:#f4f6f9}",
+          ".report-setback-notes,.report-setback-sources{margin-top:3mm}.report-setback-notes h2,.report-setback-sources h2{font-size:11px;margin:0 0 1mm}.setback-page .report-setback-notes ul{margin:0;padding-left:4mm}.setback-page .report-setback-sources ul{display:flex;flex-wrap:wrap;column-gap:4mm;row-gap:1mm;list-style:none;margin:0;padding:0}.setback-page .report-setback-notes li{margin:0 0 .6mm}.setback-page .report-setback-sources li{margin:0}.report-setback-sources a{color:#124fae}",
           ".flood-copy,.disclaimer-copy{max-width:225mm;margin-top:8mm;font-size:15px;line-height:1.5}.flood-copy p,.disclaimer-copy p{margin:0 0 5mm}.flood-link{display:inline-flex;padding:2.5mm 4mm;border-radius:5mm;background:#000;color:#fff;text-decoration:none;font-size:11px;font-weight:700}.disclaimer-lead{font-size:18px;font-weight:700}.disclaimer-list{margin:5mm 0 0;padding-left:7mm}.disclaimer-list li{margin:3mm 0}.disclaimer-foot{margin-top:7mm;padding-top:4mm;border-top:.3mm solid var(--line);font-size:10px;color:var(--muted)}",
           ".report-export-bar{position:fixed;z-index:10000;right:16px;bottom:16px}.report-export-button{min-width:170px;min-height:52px;padding:13px 20px;border:2px solid #fff;border-radius:12px;background:#2054d4;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 3px rgba(32,84,212,.28);font:800 14px/1.15 'Hanken Grotesk',Arial,sans-serif;letter-spacing:.1px;cursor:pointer;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}.report-export-button:hover{transform:translateY(-2px);background:#1746bd;box-shadow:0 14px 36px rgba(0,0,0,.34),0 0 0 4px rgba(32,84,212,.32)}.report-export-button:focus-visible{outline:none;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 5px rgba(32,84,212,.4)}.pdf-map-hint{display:none}",
-          "@media screen and (max-width:1150px){body{padding:0}.report-page{width:100vw;height:70.707vw;margin:0 auto 12px}}",
+          "@media screen and (max-width:1150px){body{padding:0}.report-page{width:100vw;height:70.707vw;margin:0 auto 12px}.setback-page{height:auto;min-height:70.707vw}}",
           "@media screen and (max-width:720px){.report-export-bar{right:8px;bottom:8px}}",
           "@media print{html,body{background:#fff}body{padding:0}.report-page{margin:0;box-shadow:none}.report-export-bar,.panzoom-controls,.panzoom-hint{display:none!important}.pdf-map-hint{position:absolute;z-index:4;left:2.5mm;top:2.5mm;display:block;padding:1.2mm 1.7mm;border-radius:2mm;background:rgba(255,255,255,.92);font-size:7px;font-weight:700}.property-map-static{display:block!important}.report-panzoom-image{transform:none!important}.legend-panel,.detail-panel{overflow:hidden;scrollbar-gutter:auto}.legend-heading{position:static}.legend-heading span{display:none}.dense-legend{padding:2mm}.dense-legend .legend-heading{margin:-2mm -2mm 1mm;padding:1.5mm 2mm}.dense-legend .leg{font-size:6.2px;line-height:1.08}.dense-legend .row{gap:1mm;margin:.35mm 0}.dense-legend .swbox{width:4mm;height:3.5mm}.detail-panel{font-size:7px;padding:2mm}.detail-panel th,.detail-panel td{padding:1mm}.setback-page .detail-panel{padding:0}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}",
           "</style></head><body>"
@@ -4566,7 +4604,7 @@
         const primarySource=cfg
           ? {label:cfg.name+" zone code",url:cfg.source}
           : {label:"Gold Coast setback guidance",url:GCCC_SETBACK_SOURCES.setbacks};
-        pushSetbackRow(rows,"Wall height used",metresText(wallHeight),"Change this value above to recalculate side and rear setbacks.");
+        pushSetbackRow(rows,"Wall height used",metresText(wallHeight),"Input for the side and rear setback calculation.");
         pushSetbackRow(rows,"Planning context",cfg?cfg.name:"Not automatically matched",context.zoneLabel && context.zoneLabel!==cfg?.name ? context.zoneLabel : (context.source||""));
         pushSetbackRow(rows,"Lot area",formatSetbackArea(area),Number.isFinite(area)?(isSmall?`Small-lot pathway used because area is under ${threshold} ${M2}.`:`Standard-lot pathway used because area is ${threshold} ${M2} or more.`):"Area could not be read from the parcel.");
         pushSetbackRow(rows,"Estimated lot width",Number.isFinite(width)?metresText(width):"--",dimensions.source+(narrow?" - narrow frontage: confirm any plan of development or building envelope.":""));
@@ -5444,8 +5482,10 @@
             if(probe){ const info=parcelInfoFromFeature(probe); geom=probe.geometry; ({lotText,areaText,classText,addressText,councilText}=info); lastParcelInfo={feature:probe,...info}; }
           }
           setRpt("Parcel located", 18, "rptS1");
+          let setbackResults = null;
 
           if(geom){
+            const parcelInfo = lastParcelInfo;
             setRpt("Resolving address…", 25);
             try{ addressText=await resolveBestAddress(geom,lastParcelInfo.feature); }catch{}
             setRpt("Address resolved", 35, "rptS2");
@@ -5453,6 +5493,7 @@
             setRpt("Resolving setback rules...", 38);
             try{
               lastGcccSetbackContext = await resolveGcccSetbackContext(geom);
+              setbackResults = calculateGcccSetbacks(parcelInfo.feature, { context: lastGcccSetbackContext });
               updateGcccSetbacksPanel();
             }catch{}
           }
@@ -5571,6 +5612,7 @@
             generatedAt:new Date(),
             baseShot,
             shots,
+            setbackResults,
             qscfData,
             hasFlood:false,
             floodUrl:null,

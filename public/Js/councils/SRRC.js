@@ -1796,8 +1796,10 @@ async function updateSideOverlaySummary(geom){
           }
         }
         setRpt("Parcel located", 18, "rptS1");
+        let setbackResults = null;
 
         if(geom){
+          const parcelInfo = lastParcelInfo;
           setRpt("Resolving address...", 25);
           let resolvedAddr=null;
           try{ resolvedAddr = await resolveBestAddress(geom, lastParcelInfo.feature); }catch{}
@@ -1809,6 +1811,7 @@ async function updateSideOverlaySummary(geom){
           setRpt("Resolving setback rules...", 38);
           try{
             lastSrrcSetbackContext = await resolveSrrcSetbackContext(geom);
+            setbackResults = calculateSrrcSetbacks(parcelInfo.feature, { info: parcelInfo, context: lastSrrcSetbackContext });
             updateSrrcSetbacksPanel();
           }catch{}
         }else{
@@ -1868,6 +1871,7 @@ async function updateSideOverlaySummary(geom){
           generatedAt:new Date(),
           baseShot,
           shots,
+          setbackResults,
           qscfData,
           hasFlood:false,
           floodUrl:null,

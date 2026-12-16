@@ -3426,11 +3426,16 @@ import {
           if(probe){ const info=parcelInfoFromFeature(probe); geom=probe.geometry; ({lotText,areaText,classText,addressText,councilText}=info); lastParcelInfo={feature:probe,...info}; }
         }
         setRpt("Parcel located", 18, "rptS1");
+        let setbackResults = null;
         if(geom){
+          const parcelInfo = lastParcelInfo;
           setRpt("Resolving address...", 25);
           try{ addressText=await resolveBestAddress(geom,lastParcelInfo.feature,lastParcelInfo.addressText); }catch{}
           setRpt("Address resolved", 35, "rptS2");
           lastParcelInfo.addressText = addressText || lastParcelInfo.addressText;
+          try{
+            setbackResults = calculateBccSetbacks(parcelInfo.feature, { info: parcelInfo });
+          }catch{}
         }
         setRpt("Rendering base map", 42);
         let baseShot = null;
@@ -3620,6 +3625,7 @@ import {
             generatedAt:new Date(),
             baseShot,
             shots,
+            setbackResults,
             qscfData,
             hasFlood,
             floodUrl:floodFWPRUrl,

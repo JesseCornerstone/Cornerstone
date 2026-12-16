@@ -1288,7 +1288,7 @@ import Search from "https://js.arcgis.com/4.30/@arcgis/core/widgets/Search.js";
       const primarySource=cfg
         ? {label:cfg.name+" zone code",url:cfg.source}
         : {label:"Gold Coast setback guidance",url:GCCC_SETBACK_SOURCES.setbacks};
-      pushSetbackRow(rows,"Wall height used",metresText(wallHeight),"Change this value above to recalculate side and rear setbacks.");
+      pushSetbackRow(rows,"Wall height used",metresText(wallHeight),"Input for the side and rear setback calculation.");
       pushSetbackRow(rows,"Planning context",cfg?cfg.name:"Not automatically matched",context.zoneLabel && context.zoneLabel!==cfg?.name ? context.zoneLabel : (context.source||""));
       pushSetbackRow(rows,"Lot area",formatSetbackArea(area),Number.isFinite(area)?(isSmall?`Small-lot pathway used because area is under ${threshold} ${M2}.`:`Standard-lot pathway used because area is ${threshold} ${M2} or more.`):"Area could not be read from the parcel.");
       pushSetbackRow(rows,"Estimated lot width",Number.isFinite(width)?metresText(width):"--",dimensions.source+(narrow?" - narrow frontage: confirm any plan of development or building envelope.":""));
@@ -2166,8 +2166,10 @@ async function updateSideOverlaySummary(geom){
           if(probe){ const info=parcelInfoFromFeature(probe); geom=probe.geometry; ({lotText,areaText,classText,addressText,councilText}=info); lastParcelInfo={feature:probe,...info}; }
         }
         setRpt("Parcel located", 18, "rptS1");
+        let setbackResults = null;
 
         if(geom){
+          const parcelInfo = lastParcelInfo;
           setRpt("Resolving address…", 25);
           try{ addressText=await resolveBestAddress(geom,lastParcelInfo.feature); }catch{}
           setRpt("Address resolved", 35, "rptS2");
@@ -2175,6 +2177,7 @@ async function updateSideOverlaySummary(geom){
           setRpt("Resolving setback rules...", 38);
           try{
             lastGcccSetbackContext = await resolveGcccSetbackContext(geom);
+            setbackResults = calculateGcccSetbacks(parcelInfo.feature, { context: lastGcccSetbackContext });
             updateGcccSetbacksPanel();
           }catch{}
         }
@@ -2293,6 +2296,7 @@ async function updateSideOverlaySummary(geom){
           generatedAt:new Date(),
           baseShot,
           shots,
+          setbackResults,
           qscfData,
           hasFlood:false,
           floodUrl:null,

@@ -1727,6 +1727,7 @@ view.ui.add(new Home({view}),"top-left");
         resetScrcSetbackContext();
       }
       updateScrcSetbacksPanel();
+      return lastScrcSetbackContext;
     }
 
     (function initScrcSetbackHeightInputs(){
@@ -2409,13 +2410,18 @@ async function updateSideOverlaySummary(geom){
           if(probe){ const info=parcelInfoFromFeature(probe); geom=probe.geometry; ({lotText,areaText,classText,addressText,councilText}=info); lastParcelInfo={feature:probe,...info}; }
         }
         setRpt("Parcel located", 18, "rptS1");
+        let setbackResults = null;
         if(geom){
+          const parcelInfo = lastParcelInfo;
           setRpt("Resolving address…", 25);
           try{ addressText=await resolveBestAddress(geom,lastParcelInfo.feature,lastParcelInfo.addressText); }catch{}
           setRpt("Address resolved", 35, "rptS2");
           lastParcelInfo.addressText = addressText || lastParcelInfo.addressText;
           setRpt("Resolving setback rules...", 38);
-          await refreshScrcSetbacksForGeometry(geom);
+          try{
+            const context = await refreshScrcSetbacksForGeometry(geom);
+            setbackResults = calculateScrcSetbacks(parcelInfo.feature, { info: parcelInfo, context });
+          }catch{}
         }
         setRpt("Rendering base map…", 42);
         const captureBaseShot = async function(opts){
@@ -2526,6 +2532,7 @@ async function updateSideOverlaySummary(geom){
           generatedAt:new Date(),
           baseShot,
           shots,
+          setbackResults,
           qscfData,
           hasFlood:false,
           floodUrl:null,

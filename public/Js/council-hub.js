@@ -2993,8 +2993,8 @@ const GOLD_COAST_SITE_COVERAGE_SOURCE = {
 };
 const QDC_SITE_COVERAGE = {
   percent: 50,
-  value: '50% QDC benchmark',
   detail: 'QDC MP 1.1 or MP 1.2, A3, where applicable. Check local provisions and approved plans.',
+  summaryDetail: 'QDC benchmark, subject to local provisions.',
   source: QDC_SITE_COVERAGE_SOURCE
 };
 
@@ -3158,45 +3158,64 @@ function reportSiteCoverageValue(coverage, lotAreaSqm) {
 function reportSetbackCondition(detail) {
   return String(detail ?? '')
     .replace(/(QDC Table A2) narrow frontage band .+?(?=\.(?:\s|$)|$)/i, '$1')
-    .replace(/QDC narrow-lot Table A2 uses road frontage; this is an estimated frontage from the selected parcel geometry\./i,
-      'Frontage is estimated from the selected parcel geometry.')
     .replace(/ - narrow frontage:.*$/i, '');
 }
 
 function buildSetbackReportPage(results, qscfData, lot) {
-  const rows = (results?.rows || []).filter(row => !/^(?:narrow (?:lots?|frontage)|width trigger)$/i.test(row.boundary || row.label));
+  const contextRow = /^(?:lot metrics|lot area|estimated lot width|planning context|wall height(?: used)?|narrow (?:lots?|frontage)|width trigger)$/i;
+  const rows = (results?.rows || []).filter(row => !contextRow.test(row.boundary || row.label));
   const notes = results?.notes || [];
-  const primarySource = results?.sourceLabel ? [{ label: results.sourceLabel, url: results.sourceUrl }] : [];
-  const sources = [...(results?.sources?.length ? results.sources : primarySource)];
+  const primarySource = results?.sourceLabel ? { label: results.sourceLabel, url: results.sourceUrl } : results?.sources?.[0];
+  const visibleSources = [primarySource].filter(Boolean);
+  let coverage;
   const hasResults = rows.length > 0;
   if (hasResults) {
     const lotAreaSqm = reportSiteCoverageLotArea(results, qscfData, lot);
-    const coverage = resolveReportSiteCoverage({ ...results, areaSqm: lotAreaSqm });
-    rows.push({ boundary: 'Allowed site coverage', value: reportSiteCoverageValue(coverage, lotAreaSqm), detail: coverage.detail });
-    if (coverage.source && !sources.some(source => source.url === coverage.source.url)) sources.push(coverage.source);
+    coverage = resolveReportSiteCoverage({ ...results, areaSqm: lotAreaSqm });
+    rows.push({ boundary: 'Allowed site coverage', value: reportSiteCoverageValue(coverage, lotAreaSqm),
+      detail: coverage.detail, summaryDetail: coverage.summaryDetail, siteCoverage: true });
+    const specificQdcSource = coverage.source === QDC_SITE_COVERAGE_SOURCE && /^Queensland Development Code MP 1\.[12]$/.test(primarySource?.label);
+    if (coverage.source && coverage.source.url !== primarySource?.url && !specificQdcSource) visibleSources.push(coverage.source);
   }
-  const context = [results?.classLabel].filter(Boolean);
-  if (Number.isFinite(results?.wallHeight) && !rows.some(row => /^wall height(?: used)?$/i.test(row.boundary))) {
-    context.push(`Wall height used: ${results.wallHeight.toLocaleString('en-AU')} m`);
+  const sourceLink = source => source.url
+    ? `<a href="${htmlEsc(source.url)}" target="_blank" rel="noopener">${htmlEsc(source.label)}</a>`
+    : htmlEsc(source.label);
+  const extraSources = [...(results?.sources || []), coverage?.source].filter(source =>
+    source && !visibleSources.some(visible => visible.url === source.url && visible.label === source.label));
+  const context = ['Indicative', results?.classLabel].filter(Boolean);
+  if (Number.isFinite(results?.wallHeight)) {
+    context.push(`${results.wallHeight.toLocaleString('en-AU')} m wall height`);
   }
+  const tableRows = rows.map(row => {
+    const detail = reportSetbackCondition(row.detail);
+    const label = row.boundary || row.label;
+    const summary = row.summaryDetail ?? detail.replace(/^For wall height [\d.]+ m\.\s*/i, '').replace(/^QDC Table A2\.$/i, '');
+    return { ...row, label, detail, summary };
+  });
+  const extraNotes = [
+    ...tableRows.filter(row => row.detail && row.detail !== row.summary).map(row => `${row.label}: ${row.detail}`),
+    ...notes
+  ];
 
   return {
     id: 'setbacks',
     title: 'Setbacks',
     kind: 'setbacks',
-    summaryNote: hasResults ? 'View indicative setbacks and conditions' : 'Results unavailable for this parcel',
+    summaryNote: hasResults ? 'Setbacks and site coverage' : 'Results unavailable for this parcel',
     html: [
-      context.length ? `<p class="report-setback-context">${htmlEsc(context.join(' · '))}</p>` : '',
-      hasResults ? `<table class="report-setback-table" aria-label="Indicative setback results">
-        <thead><tr><th scope="col">Boundary or item</th><th scope="col">Result</th><th scope="col">Conditions</th></tr></thead>
-        <tbody>${rows.map(row => `<tr><th scope="row">${htmlEsc(row.boundary || row.label)}</th>
-          <td>${htmlEsc(row.value)}</td><td>${htmlEsc(reportSetbackCondition(row.detail))}</td></tr>`).join('')}</tbody>
-      </table>` : '<p>Setback results are unavailable for this parcel.</p>',
-      notes.length ? `<div class="report-setback-notes"><h2>Assessment notes</h2>
-        <ul>${notes.map(note => `<li>${htmlEsc(note)}</li>`).join('')}</ul></div>` : '',
-      sources.length ? `<div class="report-setback-sources"><h2>Sources</h2><ul>${sources.map(source =>
-        `<li>${source.url ? `<a href="${htmlEsc(source.url)}" target="_blank" rel="noopener">${htmlEsc(source.label)}</a>` : htmlEsc(source.label)}</li>`
-      ).join('')}</ul></div>` : ''
+      hasResults ? `<p class="report-setback-context">${htmlEsc(context.join(' · '))}</p>
+        <table class="report-setback-table" aria-label="Indicative setbacks and site coverage">
+          <thead><tr><th scope="col">Item</th><th scope="col">Result</th></tr></thead>
+          <tbody>${tableRows.map(row => `<tr${row.siteCoverage ? ' class="report-site-cover"' : ''}>
+            <th scope="row">${htmlEsc(row.label)}</th>
+            <td><strong>${htmlEsc(row.value)}</strong>${row.summary ? `<small>${htmlEsc(row.summary)}</small>` : ''}</td></tr>`).join('')}</tbody>
+        </table>` : `<p>${htmlEsc(notes[0] || 'Setback results are unavailable for this parcel.')}</p>`,
+      visibleSources.length ? `<p class="report-setback-sources">${visibleSources.map(sourceLink).join(' · ')}</p>` : '',
+      hasResults && (extraNotes.length || extraSources.length) ? `<details class="report-setback-details">
+        <summary>Calculation notes</summary>
+        ${extraNotes.length ? `<ul>${extraNotes.map(note => `<li>${htmlEsc(note)}</li>`).join('')}</ul>` : ''}
+        ${extraSources.length ? `<p class="report-setback-sources">${extraSources.map(sourceLink).join(' · ')}</p>` : ''}
+      </details>` : ''
     ].join('')
   };
 }
@@ -3291,12 +3310,11 @@ export function composeLandscapePropertyReport({
         ".overlay-page .page-title{margin-top:5mm;margin-bottom:4mm}.overlay-actions{display:flex;gap:2mm;margin-bottom:3mm}.action-link{display:inline-flex;align-items:center;min-height:6mm;padding:.8mm 2.4mm;border:.3mm solid #777;border-radius:4mm;text-decoration:none;font-size:8px;font-weight:700;background:#fff}.overlay-layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(55mm,.8fr);gap:4mm;min-height:0;flex:1}.overlay-map{position:relative;min-height:0;border-radius:4mm;overflow:hidden;background:#e8eaed}.overlay-map>img{display:block;width:100%;height:100%;object-fit:cover}.overlay-map .map-scale{position:absolute;right:3mm;bottom:2.5mm;margin:0;padding:1mm 1.6mm;border-radius:1mm;background:rgba(255,255,255,.9);font-size:7.5px;color:#111}.report-panzoom{touch-action:none;cursor:grab;outline:none}.report-panzoom.is-dragging{cursor:grabbing}.report-panzoom:focus-visible{box-shadow:0 0 0 .8mm rgba(32,84,212,.55)}.report-panzoom-image{transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}.panzoom-hint{position:absolute;z-index:3;left:2.5mm;top:2.5mm;padding:1.2mm 1.7mm;border-radius:2mm;background:rgba(255,255,255,.92);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.15);font-size:7px;font-weight:700;pointer-events:none}.panzoom-controls{position:absolute;z-index:4;right:2.5mm;top:2.5mm;display:flex;align-items:center;gap:.8mm;padding:1mm;border-radius:2mm;background:rgba(255,255,255,.94);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.18)}.panzoom-controls button{width:7mm;height:7mm;padding:0;border:.3mm solid #8d9299;border-radius:1.5mm;background:#fff;color:#111;font:800 13px/1 'Hanken Grotesk',Arial,sans-serif;cursor:pointer}.panzoom-controls button:hover,.panzoom-controls button:focus-visible{border-color:#2054d4;background:#eef3ff}.panzoom-controls .panzoom-reset{width:auto;min-width:12mm;padding:0 1.6mm;font-size:7px}.panzoom-level{min-width:10mm;text-align:center;font-size:7px;font-weight:800}",
         ".legend-panel{min-height:0;padding:3mm;border:.3mm solid var(--line);border-radius:3mm;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable;font-size:9px}.legend-heading{position:sticky;top:-3mm;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:3mm;margin:-3mm -3mm 2mm;padding:2.2mm 3mm;background:#fff;border-bottom:.3mm solid var(--line);font-size:9px}.legend-heading span{color:var(--muted);font-size:7px;font-weight:500}.legend-panel .leg{font-size:8px;line-height:1.3}.legend-panel .row{display:flex;align-items:center;gap:2mm;margin:1.5mm 0}.legend-panel .swbox{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:5mm;height:4.5mm;padding:.3mm;border:.3mm solid #9aa0a6;border-radius:.8mm;overflow:hidden;background:#fff}.legend-panel .swbox img,.legend-panel .swbox svg,.legend-panel .swbox canvas{width:100%;height:100%;display:block;object-fit:contain}.dense-legend .leg{font-size:7.2px;line-height:1.2}.dense-legend .row{margin:.9mm 0}.note{display:block;margin:0 0 3mm;padding:2.5mm;border-radius:2mm;background:#f1f2f4;font-size:9px;font-weight:700}",
         ".detail-panel{min-height:0;overflow-y:auto;padding:3mm;border:.3mm solid var(--line);border-radius:3mm;font-size:9px}.detail-panel table{width:100%;border-collapse:collapse}.detail-panel th,.detail-panel td{padding:2mm;border-top:.3mm solid var(--line);vertical-align:top;text-align:left}.detail-panel tbody th{width:30%;color:var(--muted)}.detail-panel thead th{width:auto;color:var(--ink)}.detail-panel section+section{margin-top:3mm}.detail-panel p{margin:0 0 3mm}.detail-panel ul{margin:2mm 0;padding-left:6mm}.detail-panel li{margin:1.5mm 0}.detail-panel a{font-weight:700}",
-        ".setback-page{break-inside:avoid-page}.setback-page .page-title{flex:0 0 auto;margin:5mm 0 4mm}.setback-page .detail-panel{padding:0;border:0;font-size:11px;line-height:1.28}",
-        ".setback-page .report-setback-context{padding:2.4mm 3mm;margin:0 0 3mm;border-left:1mm solid var(--blue);background:#f1f4f8;font-weight:700}",
-        ".setback-page .report-setback-table{table-layout:fixed;border:1px solid #c5ccd6}.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding:1.45mm 2.4mm;border-top:1px solid #dce1e8;line-height:1.24;overflow-wrap:anywhere}",
-        ".report-setback-table thead{background:#17243a;color:#fff}.setback-page .report-setback-table thead th{color:inherit}.report-setback-table thead th:first-child{width:23%}.report-setback-table thead th:nth-child(2){width:25%}.setback-page .report-setback-table tbody th{color:var(--ink)}.report-setback-table tbody td:nth-child(2){font-weight:800}.report-setback-table tbody td:last-child{color:#404957}.report-setback-table tbody tr:nth-child(even){background:#f4f6f9}",
-        ".report-setback-notes,.report-setback-sources{margin-top:3mm}.report-setback-notes h2,.report-setback-sources h2{font-size:11px;margin:0 0 1mm}.setback-page .report-setback-notes ul{margin:0;padding-left:4mm}.setback-page .report-setback-sources ul{display:flex;flex-wrap:wrap;column-gap:4mm;row-gap:1mm;list-style:none;margin:0;padding:0}.setback-page .report-setback-notes li{margin:0 0 .6mm}.setback-page .report-setback-sources li{margin:0}.report-setback-sources a{color:#124fae}",
-        "@media print{.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding-block:1.1mm}}",
+        ".setback-page{break-inside:avoid-page}.setback-page .page-title{flex:0 0 auto;margin:5mm 0 2mm}.setback-page .detail-panel{width:100%;max-width:205mm;padding:0;border:0;font-size:11px;line-height:1.3}",
+        ".setback-page .report-setback-context{margin:0 0 4mm;color:#515b6b}.setback-page .report-setback-table{table-layout:fixed;border-bottom:1px solid #d6dde6}.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding:2.1mm 2.75mm;border-top:1px solid #d6dde6;overflow-wrap:anywhere}",
+        ".setback-page .report-setback-table thead th{border-top:0;color:#515b6b;font-size:9.5px;font-weight:700}.report-setback-table thead th:first-child{width:41%}.setback-page .report-setback-table tbody th{color:var(--ink);font-weight:600}.report-setback-table td strong{font-size:12px}.report-setback-table td small{display:block;margin-top:.6mm;color:#515b6b;font-size:9.5px}.report-site-cover{background:#f2f6ff}.report-site-cover td strong{color:#173f96}",
+        ".setback-page .report-setback-sources{margin:2.7mm 0 0;font-size:9.5px;color:#515b6b}.report-setback-sources a{color:#124fae;text-underline-offset:2px}.report-setback-details{margin-top:3mm;font-size:10px;color:#515b6b}.report-setback-details summary{width:fit-content;cursor:pointer}.setback-page .report-setback-details li{margin:1mm 0}",
+        "@media print{.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding-block:1.2mm}.setback-page .detail-panel:has(.report-setback-table tbody tr:nth-child(9)){max-width:none}.setback-page .report-setback-table:has(tbody tr:nth-child(9)) th,.setback-page .report-setback-table:has(tbody tr:nth-child(9)) td{padding-block:.8mm}.report-setback-table td small{line-height:1.16;margin-top:.35mm}.report-setback-details{display:none!important}}",
         ".flood-copy,.disclaimer-copy{max-width:225mm;margin-top:8mm;font-size:15px;line-height:1.5}.flood-copy p,.disclaimer-copy p{margin:0 0 5mm}.flood-link{display:inline-flex;padding:2.5mm 4mm;border-radius:5mm;background:#000;color:#fff;text-decoration:none;font-size:11px;font-weight:700}.disclaimer-lead{font-size:18px;font-weight:700}.disclaimer-list{margin:5mm 0 0;padding-left:7mm}.disclaimer-list li{margin:3mm 0}.disclaimer-foot{margin-top:7mm;padding-top:4mm;border-top:.3mm solid var(--line);font-size:10px;color:var(--muted)}",
         ".report-export-bar{position:fixed;z-index:10000;right:16px;bottom:16px}.report-export-button{min-width:170px;min-height:52px;padding:13px 20px;border:2px solid #fff;border-radius:12px;background:#2054d4;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 3px rgba(32,84,212,.28);font:800 14px/1.15 'Hanken Grotesk',Arial,sans-serif;letter-spacing:.1px;cursor:pointer;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}.report-export-button:hover{transform:translateY(-2px);background:#1746bd;box-shadow:0 14px 36px rgba(0,0,0,.34),0 0 0 4px rgba(32,84,212,.32)}.report-export-button:focus-visible{outline:none;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 5px rgba(32,84,212,.4)}.pdf-map-hint{display:none}",
         "@media screen and (max-width:1150px){body{padding:0}.report-page{width:100vw;height:70.707vw;margin:0 auto 12px}.setback-page{height:auto;min-height:70.707vw}}",

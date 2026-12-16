@@ -2201,11 +2201,13 @@ import {
           {
             boundary: "Road frontage",
             value: "6 m base",
+            summaryDetail: "",
             detail: "QDC MP 1.2 road setbacks can also use adjoining dwelling setbacks, corner-lot rules and carport exceptions."
           },
           {
             boundary: "Side and rear",
             value: sideRear.value == null ? "--" : metresText(sideRear.value),
+            summaryDetail: "",
             detail: `For wall height ${metresText(wallHeight, 1)}. ${sideRear.basis}.`
           },
           {

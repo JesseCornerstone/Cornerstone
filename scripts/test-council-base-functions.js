@@ -267,13 +267,13 @@ async function main() {
       qscfData,
       setbackResults: { regime, areaSqm, context, rows: [{ boundary: 'Rear', value: '3 m' }] }
     });
-    return html.match(/Allowed site coverage<\/th>\s*<td>([^<]+)/)?.[1];
+    return html.match(/Allowed site coverage<\/th>\s*<td><strong>([^<]+)/)?.[1];
   }
   assert.equal(coverValue('small-lot', 179), '55% (approx. 98.5 m²)');
   assert.equal(coverValue('small-lot', 180), '80% (approx. 144 m²)');
   assert.equal(coverValue('small-lot', 300), '60% (approx. 180 m²)');
   assert.equal(coverValue('small-lot', 400), '50% (approx. 200 m²)');
-  assert.equal(coverValue('standard-lot', 450), '50% QDC benchmark (approx. 225 m²)');
+  assert.equal(coverValue('standard-lot', 450), '50% (approx. 225 m²)');
   assert.equal(coverValue('mbrc-rural-residential', 3000), 'Approx. 25% (750 m² cap)');
   assert.equal(coverValue('mbrc-rural-residential', 6000), '25% (approx. 1,500 m²)');
   assert.equal(coverValue('mbrc-rural-residential', 6500), 'Approx. 23.08% (1,500 m² cap)');

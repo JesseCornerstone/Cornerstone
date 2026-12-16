@@ -75,6 +75,9 @@ async function main() {
           areaSqm: 800,
           wallHeight: 5.5,
           rows: [
+            { boundary: 'Lot metrics', value: '13 m frontage / 56 m depth' },
+            { boundary: 'Planning context', value: 'Residential precinct' },
+            { boundary: 'Wall height used', value: '5.5 m' },
             { boundary: 'Primary frontage', value: '4.5 m', detail: 'Applies to the ground storey.' },
             ...Array.from({ length: 9 }, (_, index) => ({
               boundary: `Setback condition ${index + 1}`,
@@ -147,10 +150,13 @@ async function main() {
     assert.notEqual(screenResult.exportBarDisplay, 'none');
     assert.match(await page.$eval('#summary a[href="#setbacks"]', link => link.textContent), /Setbacks/);
     assert.equal(await page.$$eval('#setbacks tbody tr', rows => rows.length), 12);
+    assert.deepEqual(await page.$$eval('#setbacks thead th', cells => cells.map(cell => cell.textContent)), ['Item', 'Result']);
     const setbackTable = await page.$eval('#setbacks table', table => table.textContent);
     assert.match(setbackTable, /Allowed site coverage\s+50% \(approx\. 400 m²\)/);
-    assert.doesNotMatch(setbackTable, /width trigger|narrow frontage/i);
+    assert.doesNotMatch(setbackTable, /width trigger|narrow frontage|lot metrics|planning context|wall height used/i);
     assert.match(await page.$eval('#setbacks .report-setback-context', context => context.textContent), /Standard lot & Residential.*5\.5 m/);
+    assert.equal(await page.$eval('#setbacks details', details => details.open), false);
+    assert.match(await page.$eval('#setbacks details', details => details.textContent), /Confirm the dimensions against the survey plan/);
 
     const panzoom = await page.$('#propertyMapImage');
     await panzoom.evaluate(element => element.scrollIntoView({ block: 'center' }));
@@ -226,8 +232,7 @@ async function main() {
     const setbackText = (await setbackPage.getTextContent()).items.map(item => item.str).join('').replace(/\s/g, '');
     assert.match(setbackText, /Setbacks.*Primaryfrontage.*4\.5m.*Rearboundary.*3m/);
     assert.match(setbackText, /Allowedsitecoverage50%\(approx\.400m²\)/);
-    assert.doesNotMatch(setbackText, /Widthtrigger|Narrowfrontage/i);
-    assert.match(setbackText, /Confirmthedimensionsagainstthesurveyplan/);
+    assert.doesNotMatch(setbackText, /Widthtrigger|Narrowfrontage|Calculationnotes|Confirmthedimensionsagainstthesurveyplan/i);
     assert.match(setbackText, /Councilsetbacksource/);
     assert.ok((await setbackPage.getAnnotations()).some(annotation => annotation.url === `${origin}/setback-source`));
     const pdfLinks = [];

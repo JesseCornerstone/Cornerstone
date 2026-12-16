@@ -1223,6 +1223,9 @@ view.ui.add(new Home({view:view}),"top-left");
         (q.features||[]).forEach(function(f){
           var attrs=f.attributes||{};
           labels.push(pickZoneLabel(attrs),guessLabelFromAttrs(attrs));
+          for(const [key, value] of Object.entries(attrs)){
+            if(/precinct/i.test(key) && typeof value === "string") labels.push(value);
+          }
         });
       }catch(e){}
       try{
@@ -1233,10 +1236,12 @@ view.ui.add(new Home({view:view}),"top-left");
     }
     async function resolveLccSetbackContext(geom){
       if(!geom) return {route:null,zoneLabel:"No parcel selected",labels:[],source:"none"};
-      var nodes=flattenFeatureNodes().filter(function(n){
+      const availableNodes=flattenFeatureNodes().filter(n=>!underDNTChain(n));
+      var nodes=availableNodes.filter(function(n){
         var t=(n&&n.title)||"", p=nodePath(n);
-        return !underDNTChain(n) && (isZoning(t,p) || !!classifyLccSetbackRoute(t+" "+p));
+        return isZoning(t,p) || !!classifyLccSetbackRoute(t+" "+p);
       });
+      const precinctNodes=availableNodes.filter(n=>/\bprecincts?\b/i.test(n?.title||""));
       var allLabels=[];
       for(var i=0;i<nodes.length;i++){
         var n=nodes[i];
@@ -1248,7 +1253,18 @@ view.ui.add(new Home({view:view}),"top-left");
           allLabels.push.apply(allLabels,labels);
           for(var j=0;j<labels.length;j++){
             var route=classifyLccSetbackRoute(labels[j]);
-            if(route) return {route:route,zoneLabel:labels[j],labels:uniqueSetbackLabels(allLabels),source:n.title||nodePath(n)};
+            if(!route) continue;
+            if(route==="low" || route==="lowMedium"){
+              const precinctLabels=await Promise.all(precinctNodes.filter(layer=>layer!==n).map(async layer=>{
+                try{
+                  await layer.load();
+                  if(await countFeatures(layer,geom)>0) return await labelsFromLayerForLccSetbacks(layer,geom);
+                }catch{}
+                return [];
+              }));
+              allLabels.push(...precinctLabels.flat());
+            }
+            return {route:route,zoneLabel:labels[j],labels:uniqueSetbackLabels(allLabels),source:n.title||nodePath(n)};
           }
         }catch(e){}
       }

@@ -1893,6 +1893,7 @@ view.ui.add(new Home({view}),"top-left");
       const hasNextGen = has("Next generation neighbourhood") || has("Next generation sub precinct") || has("Next generation sub-precinct");
       const hasUrban = has("Urban neighbourhood");
       const hasEmerging = has("Emerging community");
+      const hasTransition = has("Transition precinct") || labels.some(label => planKey(label) === "transition");
       const hasMorayfield = has("Morayfield South");
       const hasCabooltureWest = has("Caboolture West");
       const hasDevelopableEmerging = has("developable lot") || has("Interim precinct");
@@ -1919,9 +1920,10 @@ view.ui.add(new Home({view}),"top-left");
         ctx.zone || "";
       const precinctLabel =
         labelFor("Coastal communities","Suburban neighbourhood","Next generation","Urban neighbourhood","Interim residential","Residential precinct","Hamlet precinct","Transition precinct","Rural living") ||
+        (hasTransition ? "Transition precinct" : "") ||
         ctx.precinct || "";
       const contextLabel = [zoneLabel, precinctLabel].filter(Boolean).join(" - ") || (labels[0] || "No zoning/precinct layer resolved");
-      return {route,labels,zoneLabel,precinctLabel,contextLabel,hasHamlet,hasCabooltureWest,hasMorayfield,hasDevelopableEmerging};
+      return {route,labels,zoneLabel,precinctLabel,contextLabel,hasHamlet,hasCabooltureWest,hasMorayfield,hasDevelopableEmerging,hasEmerging,hasTransition};
     }
 
     function addQdcRearRow(rows, wallHeight, frontage, label="Rear"){
@@ -2529,6 +2531,7 @@ async function updateSideOverlaySummary(geom){
               const q=await target.queryFeatures({geometry:geom,spatialRelationship:"intersects",returnGeometry:false,outFields:["*"],maxRecordCountFactor:3});
               (q.features||[]).forEach(f=>{
                 add(pickZoneLabel(f.attributes));
+                for(const field of ["LVL1_ZONE","ZONE_PREC","LP","LP_PREC"]) add(f.attributes?.[field]);
                 add(guessLabelFromAttrs(f.attributes));
               });
             }catch{}

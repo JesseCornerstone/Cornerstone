@@ -8,7 +8,7 @@ async function renderBrowserPropertyReport(job, council, onProgress) {
   const executablePath = findBrowserExecutable();
   const baseUrl = requiredBaseUrl();
   const reportUrl = new URL(
-    `/__va-report-ui/${encodeURIComponent(council.page)}`,
+    `/__va-report-ui/${encodeURIComponent(council.reportPage || council.page)}`,
     `${baseUrl}/`
   ).toString();
   const timeoutMs = positiveInteger(

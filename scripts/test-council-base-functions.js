@@ -261,9 +261,10 @@ async function main() {
     interactiveMapUrl: interactiveUrl
   };
   const report = hub.composeLandscapePropertyReport(reportOptions);
-  function coverValue(regime, areaSqm, context) {
+  function coverValue(regime, areaSqm, context, qscfData) {
     const html = hub.composeLandscapePropertyReport({
       ...reportOptions,
+      qscfData,
       setbackResults: { regime, areaSqm, context, rows: [{ boundary: 'Rear', value: '3 m' }] }
     });
     return html.match(/Allowed site coverage<\/th>\s*<td>([^<]+)/)?.[1];
@@ -273,10 +274,30 @@ async function main() {
   assert.equal(coverValue('small-lot', 300), '60% (approx. 180 m²)');
   assert.equal(coverValue('small-lot', 400), '50% (approx. 200 m²)');
   assert.equal(coverValue('standard-lot', 450), '50% QDC benchmark (approx. 225 m²)');
-  assert.equal(coverValue('mbrc-rural-residential', 3000), '750 m²');
+  assert.equal(coverValue('mbrc-rural-residential', 3000), 'Approx. 25% (750 m² cap)');
   assert.equal(coverValue('mbrc-rural-residential', 6000), '25% (approx. 1,500 m²)');
-  assert.equal(coverValue('mbrc-suburban', 800, { route: 'general-residential' }), 'Check planning scheme');
+  assert.equal(coverValue('mbrc-rural-residential', 6500), 'Approx. 23.08% (1,500 m² cap)');
+  assert.equal(coverValue('mbrc-suburban', 800, { route: 'general-residential' }), '50% or 60%');
+  assert.equal(coverValue('mbrc-suburban', 290, { route: 'general-residential' }), '50% or 60% or 75%');
+  assert.equal(coverValue('mbrc-nextgen', 553, { hasEmerging: true, hasTransition: true }), '60% (approx. 331.8 m²)');
+  assert.equal(coverValue('mbrc-nextgen', 553, { hasEmerging: true, hasTransition: false }), 'Check planning scheme');
   assert.equal(coverValue('logan-unmatched', 800), 'Check planning scheme');
+  assert.equal(coverValue('logan-low', 350, { labels: ['Low Density Residential', 'Small Lot'] }), '60% (approx. 210 m²)');
+  assert.equal(coverValue('logan-lowMedium', 650, { labels: ['Apartment precinct'] }), '45% (approx. 292.5 m²)');
+  assert.equal(coverValue('logan-ruralResidential', 3500), 'Approx. 20% (700 m² cap)');
+  assert.equal(coverValue('logan-ruralResidential', 600), '700 m² cap (larger than the lot)');
+  assert.equal(coverValue('gccc-lowMedium-small', 400), '50% (approx. 200 m²)');
+  assert.equal(coverValue('gccc-lowMedium-small', 399), '60% or 50%');
+  const preciseParcel = {
+    ok: true, parcelPartCount: 1, parcel: { lotplan: '10RP102525', statedarea: 399, statedareaunit: 'Square Meter' }
+  };
+  assert.equal(coverValue('small-lot', 400, null, preciseParcel), '60% (approx. 239.4 m²)');
+  assert.equal(coverValue('small-lot', 400, null, {
+    ...preciseParcel, parcel: { ...preciseParcel.parcel, lotplan: '11RP102525' }
+  }), '50% (approx. 200 m²)', 'A nearby cadastral match must not supply the selected lot area.');
+  assert.equal(coverValue('logan-ruralResidential', 2000, null, {
+    ...preciseParcel, parcel: { ...preciseParcel.parcel, statedarea: 0.35, statedareaunit: 'Hectare' }
+  }), 'Approx. 20% (700 m² cap)');
   const floodUrl = 'https://example.test/floodwise';
   const noFloodReport = hub.composeLandscapePropertyReport({ ...reportOptions, hasFlood: false, floodUrl });
   assert.equal(noFloodReport, report, 'A FloodWise URL alone must not change a report.');

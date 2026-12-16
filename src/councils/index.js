@@ -9,6 +9,7 @@ const COUNCILS = [
     id: 'GCCC',
     name: 'City of Gold Coast',
     page: 'GCCC.html',
+    reportPage: 'GCCC2.html',
     aliases: ['GCCC', 'GOLD COAST', 'CITY OF GOLD COAST', 'GOLD COAST CITY COUNCIL']
   },
   {

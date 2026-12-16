@@ -2981,6 +2981,22 @@
     label: 'Moreton Bay Planning Scheme',
     url: 'https://www.moretonbay.qld.gov.au/Services/Building-Development/Planning-Schemes/MBRC/MBRC-Planning-Scheme-Online'
   };
+  const LOGAN_SITE_COVERAGE_SOURCE = {
+    label: 'Logan Planning Scheme v9.2, dwelling house code',
+    url: 'https://s3-ap-southeast-2.amazonaws.com/lcc-docs-planning/root/Logan%20Planning%20Scheme%202015/LPS%202015%20V9.2%20%28July%202025%29/Documents%20%28LPS%20V9.2%29/Part%209-3-2%20Dev%20code%20-%20Dual%20occ%20%26%20Dwelling%20house%20%28LPS%20v9_2%29.pdf'
+  };
+  const LOGAN_LOW_DENSITY_SITE_COVERAGE_SOURCE = {
+    label: 'Logan Planning Scheme v9.2, Low density residential zone code',
+    url: 'https://s3-ap-southeast-2.amazonaws.com/lcc-docs-planning/root/Logan%20Planning%20Scheme%202015/LPS%202015%20V9.2%20%28July%202025%29/Documents%20%28LPS%20V9.2%29/Part%206-2-5%20Zone%20code%20-%20Low%20density%20residential%20%28LPS%20v9_2%29.pdf'
+  };
+  const LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE = {
+    label: 'Logan Planning Scheme v9.2, Low-medium density residential zone code',
+    url: 'https://s3-ap-southeast-2.amazonaws.com/lcc-docs-planning/root/Logan%20Planning%20Scheme%202015/LPS%202015%20V9.2%20%28July%202025%29/Documents%20%28LPS%20V9.2%29/Part%206-2-7%20Zone%20code%20-%20Low-medium%20density%20residential%20%28LPS%20v9_2%29.pdf'
+  };
+  const GOLD_COAST_SITE_COVERAGE_SOURCE = {
+    label: 'Gold Coast City Plan',
+    url: 'https://cityplan.goldcoast.qld.gov.au/eplan/'
+  };
   const QDC_SITE_COVERAGE = {
     percent: 50,
     value: '50% QDC benchmark',
@@ -2994,8 +3010,10 @@
     const rule = (percent, detail, source) => ({ percent, detail, source });
 
     switch (regime) {
+      case 'standard-lot':
       case 'small-lot': {
         if (!hasArea) break;
+        if (areaSqm >= 450 && regime === 'standard-lot') return QDC_SITE_COVERAGE;
         if (areaSqm < 180) return rule(55, 'Brisbane Dwelling house (small lot) code AO19. An approved development footprint plan may set a different limit.', {
           label: 'Brisbane City Plan amendment v37.00/2026',
           url: 'https://www.brisbane.qld.gov.au/building-and-planning/planning-and-design/city-plan-amendments/low-medium-density-residential-design'
@@ -3003,7 +3021,6 @@
         const percent = areaSqm < 200 ? 80 : areaSqm < 300 ? 70 : areaSqm < 400 ? 60 : 50;
         return rule(percent, 'Brisbane Dwelling house (small lot) code AO8. Check the applicable neighbourhood plan and any approved building envelope.');
       }
-      case 'standard-lot':
       case 'scrc-residential':
       case 'scrc-rural':
       case 'scrc-rural-residential':
@@ -3015,35 +3032,75 @@
         return QDC_SITE_COVERAGE;
       case 'gccc-low':
       case 'gccc-low-small':
-        return rule(50, 'Gold Coast Low density residential zone code, where the dwelling-house site cover provision applies.');
+        return rule(50, 'Gold Coast Low density residential zone code RO2 for a dwelling house.', GOLD_COAST_SITE_COVERAGE_SOURCE);
       case 'gccc-lowMedium':
-      case 'gccc-lowMedium-small':
-        return { value: 'Check building height and lot type', detail: 'See Gold Coast City Plan Table 6.2.2-3 and the separate provision for rear lots.' };
+      case 'gccc-lowMedium-small': {
+        const source = GOLD_COAST_SITE_COVERAGE_SOURCE;
+        if (hasArea && areaSqm >= 400) {
+          return rule(50, 'Gold Coast City Plan Table 6.2.2-3 for houses up to 12 m on lots of at least 400 m². Rear lots also have a 50% limit under RO2.', source);
+        }
+        return {
+          value: '60% or 50%',
+          detail: 'Table 6.2.2-3 gives 60% for houses up to 12 m on lots under 400 m². The limit is 50% on lots of at least 400 m² or for houses on rear lots.',
+          source
+        };
+      }
       case 'gccc-medium':
       case 'gccc-medium-small':
       case 'gccc-high':
       case 'gccc-high-small': {
         if (!hasArea) break;
         const smallLotLimit = regime.startsWith('gccc-high') ? 70 : 60;
-        return rule(areaSqm < 400 ? smallLotLimit : 50, 'Gold Coast City Plan zone code AO2 for a dwelling house. Check overlays and approved plans.');
+        return rule(areaSqm < 400 ? smallLotLimit : 50, 'Gold Coast City Plan zone code AO2 for a dwelling house. Check overlays and approved plans.', GOLD_COAST_SITE_COVERAGE_SOURCE);
       }
       case 'logan-lowAcreage':
-        return rule(20, 'Logan Low density residential zone code AO16, Acreage precinct.');
+        return rule(20, 'Logan dwelling house code AO3, Acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
       case 'logan-lowSmallAcreage':
-        return rule(35, 'Logan Low density residential zone code AO20, Small acreage precinct.');
+        return rule(35, 'Logan dwelling house code AO3, Small acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
       case 'logan-low':
-        if (/\bsmall lot precinct\b/i.test(labels)) return rule(60, 'Logan Low density residential zone code AO22, Small lot precinct.');
-        if (/\b(?:large suburban|suburban|village) precinct\b/i.test(labels)) {
-          return rule(50, 'Logan Low density residential zone code, identified residential precinct.');
-        }
-        break;
+        if (/\bsmall[\s-]+lot\b/i.test(labels)) return rule(60, 'Logan dwelling house code AO3, Small lot precinct.', LOGAN_SITE_COVERAGE_SOURCE);
+        if (/\bsmall[\s-]+acreage\b/i.test(labels)) return rule(35, 'Logan dwelling house code AO3, Small acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
+        if (/\bacreage\b/i.test(labels)) return rule(20, 'Logan dwelling house code AO3, Acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
+        if (/\b(?:large suburban|suburban|village)\b/i.test(labels)) return rule(50, 'Logan Low density residential zone code for the identified precinct.', LOGAN_LOW_DENSITY_SITE_COVERAGE_SOURCE);
+        return {
+          value: '20%, 35%, 50% or 60%',
+          detail: 'Confirm the mapped precinct. Acreage is 20%, Small acreage 35%, suburban or village 50% and Small lot 60%.',
+          source: LOGAN_LOW_DENSITY_SITE_COVERAGE_SOURCE
+        };
+      case 'logan-lowMedium':
+        if (/\bapartment precinct\b/i.test(labels)) return rule(45, 'Logan Low-medium density residential zone code AO9, Apartment precinct.', LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE);
+        if (/\btownhouse precinct\b/i.test(labels)) return rule(60, 'Logan Low-medium density residential zone code AO10, Townhouse precinct.', LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE);
+        return {
+          value: '45% or 60%',
+          detail: 'Logan Low-medium density residential zone code AO9 and AO10 give 45% in the Apartment precinct and 60% in the Townhouse precinct. Confirm which precinct applies.',
+          source: LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE
+        };
+      case 'logan-emerging':
+      case 'logan-environmental':
+      case 'logan-rural':
+      case 'logan-ruralResidential':
+        return { areaLimitSqm: 700, detail: 'Logan dwelling house code AO3(d) sets an area cap for this zone.', source: LOGAN_SITE_COVERAGE_SOURCE };
       case 'mbrc-coastal':
       case 'mbrc-suburban':
         if (context?.route === regime.slice('mbrc-'.length)) {
           return rule(50, 'Moreton Bay site cover provision for the identified residential precinct.', MBRC_SITE_COVERAGE_SOURCE);
         }
+        if (context?.route === 'general-residential') {
+          const urbanLimit = hasArea ? (areaSqm <= 300 ? 75 : areaSqm <= 400 ? 70 : 60) : null;
+          const options = [...new Set([50, 60, urbanLimit].filter(Number.isFinite))];
+          return {
+            value: options.map(percent => `${percent}%`).join(' or '),
+            detail: `Confirm the precinct. For a standard detached house up to 8.5 m, Coastal and Suburban are 50%, Next generation is 60%, and Urban is ${urbanLimit ? `${urbanLimit}% for this lot area` : 'based on lot area'}. See RAD5 and Tables 9.3.1.8–9.3.1.9.`,
+            source: MBRC_SITE_COVERAGE_SOURCE
+          };
+        }
         break;
       case 'mbrc-nextgen':
+        if (context?.hasEmerging) {
+          if (!context.hasTransition) break;
+          return rule(60, 'RAD5 and Table 9.3.1.8 apply to developed lots in the Transition precinct. 60% is the benchmark for a standard detached house up to 8.5 m building height.', MBRC_SITE_COVERAGE_SOURCE);
+        }
+        return rule(60, 'Table 9.3.1.8 benchmark for standard detached houses up to 8.5 m building height. Other designs and heights require a check.', MBRC_SITE_COVERAGE_SOURCE);
       case 'mbrc-caboolture-west-nextgen':
         return rule(60, 'Table 9.3.1.8 benchmark for standard detached houses up to 8.5 m building height. Other designs and heights require a check.', MBRC_SITE_COVERAGE_SOURCE);
       case 'mbrc-urban': {
@@ -3055,9 +3112,9 @@
         if (!hasArea) break;
         const detail = 'Moreton Bay limit for total roofed area in the Rural residential zone or Caboolture West Rural living precinct.';
         if (areaSqm < 1500) return rule(50, detail, MBRC_SITE_COVERAGE_SOURCE);
-        if (areaSqm <= 3000) return { value: '750 m²', detail, source: MBRC_SITE_COVERAGE_SOURCE };
+        if (areaSqm <= 3000) return { areaLimitSqm: 750, detail, source: MBRC_SITE_COVERAGE_SOURCE };
         if (areaSqm <= 6000) return rule(25, detail, MBRC_SITE_COVERAGE_SOURCE);
-        return { value: '1,500 m²', detail, source: MBRC_SITE_COVERAGE_SOURCE };
+        return { areaLimitSqm: 1500, detail, source: MBRC_SITE_COVERAGE_SOURCE };
       }
       case 'rcc-ldr2':
         return rule(30, 'Redland City Plan alternative site cover provision for the LDR2 precinct.');
@@ -3073,6 +3130,37 @@
     return { value: 'Check planning scheme', detail: 'Confirm the applicable dwelling house site cover provision and any approved development footprint.' };
   }
 
+  function reportSiteCoverageLotArea(results, qscfData, lot) {
+    const lotPlan = qscfCompactLotPlan(lot);
+    const parcel = qscfData?.parcel;
+    if (lotPlan && qscfData?.ok && qscfData.parcelPartCount === 1 && qscfCompactLotPlan(parcel?.lotplan) === lotPlan) {
+      const area = Number(parcel.statedarea);
+      const unit = String(parcel.statedareaunit || '').trim();
+      if (Number.isFinite(area) && area > 0) {
+        if (/^square met(?:er|re)s?$/i.test(unit)) return area;
+        if (/^hectares?$/i.test(unit)) return area * 10000;
+      }
+    }
+    return results.areaSqm;
+  }
+
+  function reportSiteCoverageValue(coverage, lotAreaSqm) {
+    const hasLotArea = Number.isFinite(lotAreaSqm) && lotAreaSqm > 0;
+    const format = value => value.toLocaleString('en-AU', { maximumFractionDigits: 2 });
+    if (Number.isFinite(coverage.areaLimitSqm)) {
+      const areaLabel = `${format(coverage.areaLimitSqm)} m² cap`;
+      if (!hasLotArea) return areaLabel;
+      if (coverage.areaLimitSqm > lotAreaSqm) return `${areaLabel} (larger than the lot)`;
+      return `Approx. ${format(coverage.areaLimitSqm / lotAreaSqm * 100)}% (${areaLabel})`;
+    }
+    const value = coverage.value ?? `${coverage.percent}%`;
+    if (Number.isFinite(coverage.percent) && hasLotArea) {
+      const coverArea = (lotAreaSqm * coverage.percent / 100).toLocaleString('en-AU', { maximumFractionDigits: 1 });
+      return `${value} (approx. ${coverArea} m²)`;
+    }
+    return value;
+  }
+
   function reportSetbackCondition(detail) {
     return String(detail ?? '')
       .replace(/(QDC Table A2) narrow frontage band .+?(?=\.(?:\s|$)|$)/i, '$1')
@@ -3081,20 +3169,16 @@
       .replace(/ - narrow frontage:.*$/i, '');
   }
 
-  function buildSetbackReportPage(results) {
+  function buildSetbackReportPage(results, qscfData, lot) {
     const rows = (results?.rows || []).filter(row => !/^(?:narrow (?:lots?|frontage)|width trigger)$/i.test(row.boundary || row.label));
     const notes = results?.notes || [];
     const primarySource = results?.sourceLabel ? [{ label: results.sourceLabel, url: results.sourceUrl }] : [];
     const sources = [...(results?.sources?.length ? results.sources : primarySource)];
     const hasResults = rows.length > 0;
     if (hasResults) {
-      const coverage = resolveReportSiteCoverage(results);
-      let value = coverage.value || `${coverage.percent}%`;
-      if (Number.isFinite(coverage.percent) && Number.isFinite(results.areaSqm) && results.areaSqm > 0) {
-        const roofedArea = results.areaSqm * coverage.percent / 100;
-        value += ` (approx. ${roofedArea.toLocaleString('en-AU', { maximumFractionDigits: 1 })} m²)`;
-      }
-      rows.push({ boundary: 'Allowed site coverage', value, detail: coverage.detail });
+      const lotAreaSqm = reportSiteCoverageLotArea(results, qscfData, lot);
+      const coverage = resolveReportSiteCoverage({ ...results, areaSqm: lotAreaSqm });
+      rows.push({ boundary: 'Allowed site coverage', value: reportSiteCoverageValue(coverage, lotAreaSqm), detail: coverage.detail });
       if (coverage.source && !sources.some(source => source.url === coverage.source.url)) sources.push(coverage.source);
     }
     const context = [results?.classLabel].filter(Boolean);
@@ -3162,7 +3246,7 @@
           ...page,
           id:page.id||`detail-${slug(page.title)||index+1}`
         }));
-        if(setbackResults!==undefined) supplementalPages.unshift(buildSetbackReportPage(setbackResults));
+        if(setbackResults!==undefined) supplementalPages.unshift(buildSetbackReportPage(setbackResults,qscfData,lot));
         const scopedReportShots=(Array.isArray(shots)?shots:[])
           .filter(Boolean)
           .map(shot=>({...shot,mappingScope:propertyReportMappingScope(shot)}));
@@ -4659,6 +4743,9 @@
           (q.features||[]).forEach(function(f){
             var attrs=f.attributes||{};
             labels.push(pickZoneLabel(attrs),guessLabelFromAttrs(attrs));
+            for(const [key, value] of Object.entries(attrs)){
+              if(/precinct/i.test(key) && typeof value === "string") labels.push(value);
+            }
           });
         }catch(e){}
         try{
@@ -4669,10 +4756,12 @@
       }
       async function resolveLccSetbackContext(geom){
         if(!geom) return {route:null,zoneLabel:"No parcel selected",labels:[],source:"none"};
-        var nodes=flattenFeatureNodes().filter(function(n){
+        const availableNodes=flattenFeatureNodes().filter(n=>!underDNTChain(n));
+        var nodes=availableNodes.filter(function(n){
           var t=(n&&n.title)||"", p=nodePath(n);
-          return !underDNTChain(n) && (isZoning(t,p) || !!classifyLccSetbackRoute(t+" "+p));
+          return isZoning(t,p) || !!classifyLccSetbackRoute(t+" "+p);
         });
+        const precinctNodes=availableNodes.filter(n=>/\bprecincts?\b/i.test(n?.title||""));
         var allLabels=[];
         for(var i=0;i<nodes.length;i++){
           var n=nodes[i];
@@ -4684,7 +4773,18 @@
             allLabels.push.apply(allLabels,labels);
             for(var j=0;j<labels.length;j++){
               var route=classifyLccSetbackRoute(labels[j]);
-              if(route) return {route:route,zoneLabel:labels[j],labels:uniqueSetbackLabels(allLabels),source:n.title||nodePath(n)};
+              if(!route) continue;
+              if(route==="low" || route==="lowMedium"){
+                const precinctLabels=await Promise.all(precinctNodes.filter(layer=>layer!==n).map(async layer=>{
+                  try{
+                    await layer.load();
+                    if(await countFeatures(layer,geom)>0) return await labelsFromLayerForLccSetbacks(layer,geom);
+                  }catch{}
+                  return [];
+                }));
+                allLabels.push(...precinctLabels.flat());
+              }
+              return {route:route,zoneLabel:labels[j],labels:uniqueSetbackLabels(allLabels),source:n.title||nodePath(n)};
             }
           }catch(e){}
         }

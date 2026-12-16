@@ -2141,7 +2141,7 @@ view.ui.add(new Home({view}),"top-left");
         areaSqm,dimensions,wallHeight,
         sourceLabel:`MBRC Dwelling house code ${data.table}`,
         sourceUrl:data.sourceUrl,
-        rows,notes
+        rows,notes,context
       };
     }
 

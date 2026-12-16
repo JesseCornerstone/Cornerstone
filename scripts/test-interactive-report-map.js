@@ -69,7 +69,10 @@ async function main() {
         }],
         detailPages: [],
         setbackResults: {
+          regime: 'mbrc-suburban',
+          context: { route: 'suburban' },
           classLabel: 'Standard lot & Residential',
+          areaSqm: 800,
           wallHeight: 5.5,
           rows: [
             { boundary: 'Primary frontage', value: '4.5 m', detail: 'Applies to the ground storey.' },
@@ -78,7 +81,8 @@ async function main() {
               value: 'Confirm applicable clearance',
               detail: 'The clearance depends on the selected parcel, the proposal and which boundary the structure faces. Confirm the applicable planning scheme provision.'
             })),
-            { boundary: 'Rear boundary', value: '3 m', detail: 'Check the approved building envelope.' }
+            { boundary: 'Rear boundary', value: '3 m', detail: 'QDC Table A2 narrow frontage band 10.001 to 12.5 m.' },
+            { boundary: 'Width trigger', value: '15 m or less', detail: 'Narrow frontage assessment.' }
           ],
           notes: ['Confirm the dimensions against the survey plan.'],
           sourceLabel: 'Council setback source',
@@ -142,7 +146,10 @@ async function main() {
     assert.equal(screenResult.liveMapRequestCount, 0);
     assert.notEqual(screenResult.exportBarDisplay, 'none');
     assert.match(await page.$eval('#summary a[href="#setbacks"]', link => link.textContent), /Setbacks/);
-    assert.equal(await page.$$eval('#setbacks tbody tr', rows => rows.length), 11);
+    assert.equal(await page.$$eval('#setbacks tbody tr', rows => rows.length), 12);
+    const setbackTable = await page.$eval('#setbacks table', table => table.textContent);
+    assert.match(setbackTable, /Allowed site coverage\s+50% \(approx\. 400 m²\)/);
+    assert.doesNotMatch(setbackTable, /width trigger|narrow frontage/i);
     assert.match(await page.$eval('#setbacks .report-setback-context', context => context.textContent), /Standard lot & Residential.*5\.5 m/);
 
     const panzoom = await page.$('#propertyMapImage');
@@ -218,6 +225,8 @@ async function main() {
     // PDF.js can split text in the report's variable font into individual glyphs.
     const setbackText = (await setbackPage.getTextContent()).items.map(item => item.str).join('').replace(/\s/g, '');
     assert.match(setbackText, /Setbacks.*Primaryfrontage.*4\.5m.*Rearboundary.*3m/);
+    assert.match(setbackText, /Allowedsitecoverage50%\(approx\.400m²\)/);
+    assert.doesNotMatch(setbackText, /Widthtrigger|Narrowfrontage/i);
     assert.match(setbackText, /Confirmthedimensionsagainstthesurveyplan/);
     assert.match(setbackText, /Councilsetbacksource/);
     assert.ok((await setbackPage.getAnnotations()).some(annotation => annotation.url === `${origin}/setback-source`));

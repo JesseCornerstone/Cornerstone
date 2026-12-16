@@ -2973,12 +2973,130 @@
     return STATE_REPORT_MAPPING_PATTERN.test(searchableText) ? "state" : "local";
   };
 
+  const QDC_SITE_COVERAGE_SOURCE = {
+    label: 'Queensland Development Code and transition rules',
+    url: 'https://www.business.qld.gov.au/industries/building-property-development/building-construction/laws-codes-standards/queensland-development-code'
+  };
+  const MBRC_SITE_COVERAGE_SOURCE = {
+    label: 'Moreton Bay Planning Scheme',
+    url: 'https://www.moretonbay.qld.gov.au/Services/Building-Development/Planning-Schemes/MBRC/MBRC-Planning-Scheme-Online'
+  };
+  const QDC_SITE_COVERAGE = {
+    percent: 50,
+    value: '50% QDC benchmark',
+    detail: 'QDC MP 1.1 or MP 1.2, A3, where applicable. Check local provisions and approved plans.',
+    source: QDC_SITE_COVERAGE_SOURCE
+  };
+
+  function resolveReportSiteCoverage({ regime, areaSqm, context }) {
+    const hasArea = Number.isFinite(areaSqm) && areaSqm > 0;
+    const labels = [context?.zoneLabel, ...(context?.labels || [])].filter(Boolean).join(' | ');
+    const rule = (percent, detail, source) => ({ percent, detail, source });
+
+    switch (regime) {
+      case 'small-lot': {
+        if (!hasArea) break;
+        if (areaSqm < 180) return rule(55, 'Brisbane Dwelling house (small lot) code AO19. An approved development footprint plan may set a different limit.', {
+          label: 'Brisbane City Plan amendment v37.00/2026',
+          url: 'https://www.brisbane.qld.gov.au/building-and-planning/planning-and-design/city-plan-amendments/low-medium-density-residential-design'
+        });
+        const percent = areaSqm < 200 ? 80 : areaSqm < 300 ? 70 : areaSqm < 400 ? 60 : 50;
+        return rule(percent, 'Brisbane Dwelling house (small lot) code AO8. Check the applicable neighbourhood plan and any approved building envelope.');
+      }
+      case 'standard-lot':
+      case 'scrc-residential':
+      case 'scrc-rural':
+      case 'scrc-rural-residential':
+      case 'srrc-low':
+      case 'srrc-lowMedium':
+      case 'srrc-township':
+      case 'srrc-rural':
+      case 'srrc-ruralResidential':
+        return QDC_SITE_COVERAGE;
+      case 'gccc-low':
+      case 'gccc-low-small':
+        return rule(50, 'Gold Coast Low density residential zone code, where the dwelling-house site cover provision applies.');
+      case 'gccc-lowMedium':
+      case 'gccc-lowMedium-small':
+        return { value: 'Check building height and lot type', detail: 'See Gold Coast City Plan Table 6.2.2-3 and the separate provision for rear lots.' };
+      case 'gccc-medium':
+      case 'gccc-medium-small':
+      case 'gccc-high':
+      case 'gccc-high-small': {
+        if (!hasArea) break;
+        const smallLotLimit = regime.startsWith('gccc-high') ? 70 : 60;
+        return rule(areaSqm < 400 ? smallLotLimit : 50, 'Gold Coast City Plan zone code AO2 for a dwelling house. Check overlays and approved plans.');
+      }
+      case 'logan-lowAcreage':
+        return rule(20, 'Logan Low density residential zone code AO16, Acreage precinct.');
+      case 'logan-lowSmallAcreage':
+        return rule(35, 'Logan Low density residential zone code AO20, Small acreage precinct.');
+      case 'logan-low':
+        if (/\bsmall lot precinct\b/i.test(labels)) return rule(60, 'Logan Low density residential zone code AO22, Small lot precinct.');
+        if (/\b(?:large suburban|suburban|village) precinct\b/i.test(labels)) {
+          return rule(50, 'Logan Low density residential zone code, identified residential precinct.');
+        }
+        break;
+      case 'mbrc-coastal':
+      case 'mbrc-suburban':
+        if (context?.route === regime.slice('mbrc-'.length)) {
+          return rule(50, 'Moreton Bay site cover provision for the identified residential precinct.', MBRC_SITE_COVERAGE_SOURCE);
+        }
+        break;
+      case 'mbrc-nextgen':
+      case 'mbrc-caboolture-west-nextgen':
+        return rule(60, 'Table 9.3.1.8 benchmark for standard detached houses up to 8.5 m building height. Other designs and heights require a check.', MBRC_SITE_COVERAGE_SOURCE);
+      case 'mbrc-urban': {
+        if (!hasArea || context?.hasMorayfield) break;
+        const percent = areaSqm <= 300 ? 75 : areaSqm <= 400 ? 70 : 60;
+        return rule(percent, 'Table 9.3.1.9 benchmark for houses up to 8.5 m building height. Check the table for taller designs.', MBRC_SITE_COVERAGE_SOURCE);
+      }
+      case 'mbrc-rural-residential': {
+        if (!hasArea) break;
+        const detail = 'Moreton Bay limit for total roofed area in the Rural residential zone or Caboolture West Rural living precinct.';
+        if (areaSqm < 1500) return rule(50, detail, MBRC_SITE_COVERAGE_SOURCE);
+        if (areaSqm <= 3000) return { value: '750 m²', detail, source: MBRC_SITE_COVERAGE_SOURCE };
+        if (areaSqm <= 6000) return rule(25, detail, MBRC_SITE_COVERAGE_SOURCE);
+        return { value: '1,500 m²', detail, source: MBRC_SITE_COVERAGE_SOURCE };
+      }
+      case 'rcc-ldr2':
+        return rule(30, 'Redland City Plan alternative site cover provision for the LDR2 precinct.');
+      case 'rcc-ldr4':
+      case 'rcc-ldr5':
+        return QDC_SITE_COVERAGE;
+      case 'rcc-default':
+        if (/\bLDR\s*[-–]?\s*[13]\b/i.test(labels)) {
+          return rule(30, 'Redland City Plan alternative site cover provision for the identified precinct.');
+        }
+        return { value: '30% or 50%', detail: 'Redland’s design and siting guide gives 30% for LDR1–LDR3. The 50% QDC benchmark applies where the QDC governs.' };
+    }
+    return { value: 'Check planning scheme', detail: 'Confirm the applicable dwelling house site cover provision and any approved development footprint.' };
+  }
+
+  function reportSetbackCondition(detail) {
+    return String(detail ?? '')
+      .replace(/(QDC Table A2) narrow frontage band .+?(?=\.(?:\s|$)|$)/i, '$1')
+      .replace(/QDC narrow-lot Table A2 uses road frontage; this is an estimated frontage from the selected parcel geometry\./i,
+        'Frontage is estimated from the selected parcel geometry.')
+      .replace(/ - narrow frontage:.*$/i, '');
+  }
+
   function buildSetbackReportPage(results) {
-    const rows = results?.rows || [];
+    const rows = (results?.rows || []).filter(row => !/^(?:narrow (?:lots?|frontage)|width trigger)$/i.test(row.boundary || row.label));
     const notes = results?.notes || [];
     const primarySource = results?.sourceLabel ? [{ label: results.sourceLabel, url: results.sourceUrl }] : [];
-    const sources = results?.sources?.length ? results.sources : primarySource;
+    const sources = [...(results?.sources?.length ? results.sources : primarySource)];
     const hasResults = rows.length > 0;
+    if (hasResults) {
+      const coverage = resolveReportSiteCoverage(results);
+      let value = coverage.value || `${coverage.percent}%`;
+      if (Number.isFinite(coverage.percent) && Number.isFinite(results.areaSqm) && results.areaSqm > 0) {
+        const roofedArea = results.areaSqm * coverage.percent / 100;
+        value += ` (approx. ${roofedArea.toLocaleString('en-AU', { maximumFractionDigits: 1 })} m²)`;
+      }
+      rows.push({ boundary: 'Allowed site coverage', value, detail: coverage.detail });
+      if (coverage.source && !sources.some(source => source.url === coverage.source.url)) sources.push(coverage.source);
+    }
     const context = [results?.classLabel].filter(Boolean);
     if (Number.isFinite(results?.wallHeight) && !rows.some(row => /^wall height(?: used)?$/i.test(row.boundary))) {
       context.push(`Wall height used: ${results.wallHeight.toLocaleString('en-AU')} m`);
@@ -2994,7 +3112,7 @@
         hasResults ? `<table class="report-setback-table" aria-label="Indicative setback results">
           <thead><tr><th scope="col">Boundary or item</th><th scope="col">Result</th><th scope="col">Conditions</th></tr></thead>
           <tbody>${rows.map(row => `<tr><th scope="row">${htmlEsc(row.boundary || row.label)}</th>
-            <td>${htmlEsc(row.value)}</td><td>${htmlEsc(row.detail)}</td></tr>`).join('')}</tbody>
+            <td>${htmlEsc(row.value)}</td><td>${htmlEsc(reportSetbackCondition(row.detail))}</td></tr>`).join('')}</tbody>
         </table>` : '<p>Setback results are unavailable for this parcel.</p>',
         notes.length ? `<div class="report-setback-notes"><h2>Assessment notes</h2>
           <ul>${notes.map(note => `<li>${htmlEsc(note)}</li>`).join('')}</ul></div>` : '',
@@ -3100,6 +3218,7 @@
           ".setback-page .report-setback-table{table-layout:fixed;border:1px solid #c5ccd6}.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding:1.45mm 2.4mm;border-top:1px solid #dce1e8;line-height:1.24;overflow-wrap:anywhere}",
           ".report-setback-table thead{background:#17243a;color:#fff}.setback-page .report-setback-table thead th{color:inherit}.report-setback-table thead th:first-child{width:23%}.report-setback-table thead th:nth-child(2){width:25%}.setback-page .report-setback-table tbody th{color:var(--ink)}.report-setback-table tbody td:nth-child(2){font-weight:800}.report-setback-table tbody td:last-child{color:#404957}.report-setback-table tbody tr:nth-child(even){background:#f4f6f9}",
           ".report-setback-notes,.report-setback-sources{margin-top:3mm}.report-setback-notes h2,.report-setback-sources h2{font-size:11px;margin:0 0 1mm}.setback-page .report-setback-notes ul{margin:0;padding-left:4mm}.setback-page .report-setback-sources ul{display:flex;flex-wrap:wrap;column-gap:4mm;row-gap:1mm;list-style:none;margin:0;padding:0}.setback-page .report-setback-notes li{margin:0 0 .6mm}.setback-page .report-setback-sources li{margin:0}.report-setback-sources a{color:#124fae}",
+          "@media print{.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding-block:1.1mm}}",
           ".flood-copy,.disclaimer-copy{max-width:225mm;margin-top:8mm;font-size:15px;line-height:1.5}.flood-copy p,.disclaimer-copy p{margin:0 0 5mm}.flood-link{display:inline-flex;padding:2.5mm 4mm;border-radius:5mm;background:#000;color:#fff;text-decoration:none;font-size:11px;font-weight:700}.disclaimer-lead{font-size:18px;font-weight:700}.disclaimer-list{margin:5mm 0 0;padding-left:7mm}.disclaimer-list li{margin:3mm 0}.disclaimer-foot{margin-top:7mm;padding-top:4mm;border-top:.3mm solid var(--line);font-size:10px;color:var(--muted)}",
           ".report-export-bar{position:fixed;z-index:10000;right:16px;bottom:16px}.report-export-button{min-width:170px;min-height:52px;padding:13px 20px;border:2px solid #fff;border-radius:12px;background:#2054d4;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 3px rgba(32,84,212,.28);font:800 14px/1.15 'Hanken Grotesk',Arial,sans-serif;letter-spacing:.1px;cursor:pointer;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}.report-export-button:hover{transform:translateY(-2px);background:#1746bd;box-shadow:0 14px 36px rgba(0,0,0,.34),0 0 0 4px rgba(32,84,212,.32)}.report-export-button:focus-visible{outline:none;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 5px rgba(32,84,212,.4)}.pdf-map-hint{display:none}",
           "@media screen and (max-width:1150px){body{padding:0}.report-page{width:100vw;height:70.707vw;margin:0 auto 12px}.setback-page{height:auto;min-height:70.707vw}}",
@@ -5452,7 +5571,7 @@
           areaSqm,dimensions,wallHeight,
           sourceLabel:`MBRC Dwelling house code ${data.table}`,
           sourceUrl:data.sourceUrl,
-          rows,notes
+          rows,notes,context
         };
       }
 

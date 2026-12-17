@@ -271,6 +271,7 @@ async function main() {
   }
   assert.equal(coverValue('small-lot', 179), '55% (approx. 98.5 m²)');
   assert.equal(coverValue('small-lot', 180), '80% (approx. 144 m²)');
+  assert.equal(coverValue('small-lot', 200), '70% (approx. 140 m²)');
   assert.equal(coverValue('small-lot', 300), '60% (approx. 180 m²)');
   assert.equal(coverValue('small-lot', 400), '50% (approx. 200 m²)');
   assert.equal(coverValue('standard-lot', 450), '50% (approx. 225 m²)');
@@ -298,6 +299,40 @@ async function main() {
   assert.equal(coverValue('logan-ruralResidential', 2000, null, {
     ...preciseParcel, parcel: { ...preciseParcel.parcel, statedarea: 0.35, statedareaunit: 'Hectare' }
   }), 'Approx. 20% (700 m² cap)');
+  const brisbaneReport = hub.composeLandscapePropertyReport({
+    ...reportOptions,
+    council: 'Brisbane City Council',
+    setbackResults: {
+      regime: 'standard-lot', areaSqm: 1037, wallHeight: 4.5, dimensions: { frontage: 13.25 },
+      sourceLabel: 'Queensland Development Code MP 1.2',
+      rows: [
+        { boundary: 'Road frontage', value: '6 m' },
+        { boundary: 'Side and rear', value: '1.2 m', detail: 'QDC Table A2 narrow frontage band 13.001 m to 13.5 m.' }
+      ]
+    }
+  });
+  assert.match(brisbaneReport, /<h2>Planning reference<\/h2>/);
+  assert.match(brisbaneReport, /Road frontage<\/th>\s*<td><strong>6 m<\/strong>/);
+  assert.match(brisbaneReport, /mp1-2\.pdf#page=6[^>]*>QDC MP 1\.2 · A1\(a\)/);
+  assert.match(brisbaneReport, /mp1-2\.pdf#page=9[^>]*>QDC MP 1\.2 · Table A2/);
+  assert.match(brisbaneReport, /13\.001 m to 13\.5 m frontage: 1\.2 m up to 4\.5 m high, or 1\.6 m above 4\.5 m/);
+  assert.match(brisbaneReport, /mp1-2\.pdf#page=11[^>]*>QDC MP 1\.2 · A3/);
+  assert.match(brisbaneReport, /eplan\/rules\/0\/162\/[^>]*>City Plan · 9\.3\.7 AO7/);
+  assert.doesNotMatch(brisbaneReport, /id='setback-references'/);
+  for (const [areaSqm, provision] of [[179, 'AO19'], [180, 'AO8']]) {
+    const smallLotReport = hub.composeLandscapePropertyReport({
+      ...reportOptions,
+      council: 'Brisbane City Council',
+      setbackResults: {
+        regime: 'small-lot', areaSqm,
+        sourceLabel: hub.BCC_SMALL_LOT_SOURCE.label, sourceUrl: hub.BCC_SMALL_LOT_SOURCE.url,
+        rows: [{ boundary: 'Side', value: '1 m' }]
+      }
+    });
+    const coverSource = provision === 'AO19' ? 'v37-2026\\.pdf#page=66' : 'eplan/rules/0/163/0/15287/0';
+    assert.match(smallLotReport, new RegExp(`${coverSource}[^>]*>City Plan · 9\\.3\\.8 ${provision}</a>`));
+    assert.doesNotMatch(smallLotReport, /QDC MP 1\.[12] · A[123]/);
+  }
   const floodUrl = 'https://example.test/floodwise';
   const noFloodReport = hub.composeLandscapePropertyReport({ ...reportOptions, hasFlood: false, floodUrl });
   assert.equal(noFloodReport, report, 'A FloodWise URL alone must not change a report.');

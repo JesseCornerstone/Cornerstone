@@ -148,6 +148,16 @@ async function main() {
     assert.equal(screenResult.openFullMapCount, 0);
     assert.equal(screenResult.liveMapRequestCount, 0);
     assert.notEqual(screenResult.exportBarDisplay, 'none');
+    await page.setViewport({ width: 390, height: 640, deviceScaleFactor: 1 });
+    const narrowLayout = await page.evaluate(() => ({
+      viewportWidth: document.documentElement.clientWidth,
+      widestPage: Math.max(...Array.from(document.querySelectorAll('.report-page'), page => page.getBoundingClientRect().width)),
+      cornerRadii: Array.from(document.querySelectorAll('.property-map, .overlay-map, .legend-panel, .detail-panel'),
+        panel => getComputedStyle(panel).borderTopLeftRadius)
+    }));
+    assert.ok(narrowLayout.widestPage <= narrowLayout.viewportWidth);
+    assert.ok(narrowLayout.cornerRadii.length && narrowLayout.cornerRadii.every(radius => radius === '0px'));
+    await page.setViewport({ width: 1440, height: 1000, deviceScaleFactor: 1 });
     assert.match(await page.$eval('#summary a[href="#setbacks"]', link => link.textContent), /Setbacks/);
     assert.equal(await page.$$eval('#setbacks tbody tr', rows => rows.length), 12);
     assert.deepEqual(await page.$$eval('#setbacks thead th', cells => cells.map(cell => cell.textContent)), ['Item', 'Result']);
@@ -157,6 +167,8 @@ async function main() {
     assert.match(await page.$eval('#setbacks .report-setback-context', context => context.textContent), /Standard lot & Residential.*5\.5 m/);
     assert.equal(await page.$eval('#setbacks details', details => details.open), false);
     assert.match(await page.$eval('#setbacks details', details => details.textContent), /Confirm the dimensions against the survey plan/);
+    assert.match(await page.$eval('#setbacks a[href="#setback-references"]', link => link.textContent), /references/i);
+    assert.match(await page.$eval('#setback-references table', table => table.textContent), /Site cover\s+Site cover by precinct\s+50% of lot area/);
 
     const panzoom = await page.$('#propertyMapImage');
     await panzoom.evaluate(element => element.scrollIntoView({ block: 'center' }));
@@ -235,6 +247,9 @@ async function main() {
     assert.doesNotMatch(setbackText, /Widthtrigger|Narrowfrontage|Calculationnotes|Confirmthedimensionsagainstthesurveyplan/i);
     assert.match(setbackText, /Councilsetbacksource/);
     assert.ok((await setbackPage.getAnnotations()).some(annotation => annotation.url === `${origin}/setback-source`));
+    const referencePage = await pdfDocument.getPage(5);
+    const referenceText = (await referencePage.getTextContent()).items.map(item => item.str).join('').replace(/\s/g, '');
+    assert.match(referenceText, /Setbackreferences.*Sitecoverbyprecinct.*50%oflotarea/);
     const pdfLinks = [];
     for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
       const pdfPage = await pdfDocument.getPage(pageNumber);

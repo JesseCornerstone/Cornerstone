@@ -2973,10 +2973,38 @@
     return STATE_REPORT_MAPPING_PATTERN.test(searchableText) ? "state" : "local";
   };
 
+  const QDC_NARROW_FRONTAGE_TABLE = [
+    {min:14.5,max:15.0,low:1.425,mid:1.9,label:"14.501 m to 15 m"},
+    {min:14.0,max:14.5,low:1.35,mid:1.8,label:"14.001 m to 14.5 m"},
+    {min:13.5,max:14.0,low:1.275,mid:1.7,label:"13.501 m to 14 m"},
+    {min:13.0,max:13.5,low:1.2,mid:1.6,label:"13.001 m to 13.5 m"},
+    {min:12.5,max:13.0,low:1.125,mid:1.5,label:"12.501 m to 13 m"},
+    {min:12.0,max:12.5,low:1.05,mid:1.4,label:"12.001 m to 12.5 m"},
+    {min:11.5,max:12.0,low:0.975,mid:1.3,label:"11.501 m to 12 m"},
+    {min:11.0,max:11.5,low:0.9,mid:1.2,label:"11.001 m to 11.5 m"},
+    {min:10.5,max:11.0,low:0.825,mid:1.1,label:"10.501 m to 11 m"},
+    {min:-Infinity,max:10.5,low:0.75,mid:1.0,label:"10.5 m or less"}
+  ];
+
+  function qdcNarrowFrontageRow(frontage) {
+    if (frontage == null || frontage > 15) return null;
+    return QDC_NARROW_FRONTAGE_TABLE.find(row => frontage > row.min && frontage <= row.max)
+      || QDC_NARROW_FRONTAGE_TABLE[QDC_NARROW_FRONTAGE_TABLE.length - 1];
+  }
+
   const QDC_SITE_COVERAGE_SOURCE = {
     label: 'Queensland Development Code and transition rules',
     url: 'https://www.business.qld.gov.au/industries/building-property-development/building-construction/laws-codes-standards/queensland-development-code'
   };
+  const BCC_DWELLING_HOUSE_SOURCE = {
+    label: 'Brisbane City Plan · Dwelling house code',
+    url: 'https://cityplan.brisbane.qld.gov.au/eplan/rules/0/162/0/0/0/264'
+  };
+  const BCC_SMALL_LOT_SOURCE = {
+    label: 'Brisbane City Plan · Dwelling house (small lot) code',
+    url: 'https://cityplan.brisbane.qld.gov.au/eplan/rules/0/163/0/15287/0'
+  };
+  const BCC_SMALL_LOT_AMENDMENT_URL = 'https://www.brisbane.qld.gov.au/content/dam/brisbanecitycouncil/corpwebsite/building-and-planning/documents/schedule-of-amendments-citywide-amendment-more-homes-sooner-lm-density-residential-design-v37-2026.pdf';
   const MBRC_SITE_COVERAGE_SOURCE = {
     label: 'Moreton Bay Planning Scheme',
     url: 'https://www.moretonbay.qld.gov.au/Services/Building-Development/Planning-Schemes/MBRC/MBRC-Planning-Scheme-Online'
@@ -2997,6 +3025,10 @@
     label: 'Gold Coast City Plan',
     url: 'https://cityplan.goldcoast.qld.gov.au/eplan/'
   };
+  const REDLAND_SITE_COVERAGE_SOURCE = {
+    label: 'Redland design and siting guide',
+    url: 'https://www.redland.qld.gov.au/files/assets/public/v/1/planning-and-development/documents/redland-city-plan-documents/fact-sheets-for-redland-city-plan/fact_sheet_-_qdc_dwelling_house_domestic_outbuildings_domestic_addition_and_dual_occupancies.pdf#page=5'
+  };
   const QDC_SITE_COVERAGE = {
     percent: 50,
     detail: 'QDC MP 1.1 or MP 1.2, A3, where applicable. Check local provisions and approved plans.',
@@ -3007,19 +3039,27 @@
   function resolveReportSiteCoverage({ regime, areaSqm, context }) {
     const hasArea = Number.isFinite(areaSqm) && areaSqm > 0;
     const labels = [context?.zoneLabel, ...(context?.labels || [])].filter(Boolean).join(' | ');
-    const rule = (percent, detail, source) => ({ percent, detail, source });
+    const rule = (percent, detail, source, clause) => ({ percent, detail, source, clause });
 
     switch (regime) {
       case 'standard-lot':
+        return {
+          ...rule(50, 'QDC MP 1.2 A3 sets the general benchmark. City Plan Dwelling house code AO7 applies where an approved building envelope or development footprint plan governs.', BCC_DWELLING_HOUSE_SOURCE, 'City Plan · 9.3.7 AO7'),
+          summaryDetail: 'QDC baseline. City Plan AO7 applies to approved envelopes and footprint plans.',
+          benchmark: 'Site-specific footprint where an approved building envelope or development footprint plan applies.'
+        };
       case 'small-lot': {
         if (!hasArea) break;
-        if (areaSqm >= 450 && regime === 'standard-lot') return QDC_SITE_COVERAGE;
-        if (areaSqm < 180) return rule(55, 'Brisbane Dwelling house (small lot) code AO19. An approved development footprint plan may set a different limit.', {
-          label: 'Brisbane City Plan amendment v37.00/2026',
-          url: 'https://www.brisbane.qld.gov.au/building-and-planning/planning-and-design/city-plan-amendments/low-medium-density-residential-design'
-        });
+        if (areaSqm < 180) return {
+          ...rule(55, 'City Plan AO19. An approved development footprint plan may set a different limit.', BCC_SMALL_LOT_SOURCE, 'City Plan · 9.3.8 AO19'),
+          referenceUrl: `${BCC_SMALL_LOT_AMENDMENT_URL}#page=66`,
+          benchmark: '55% for lots under 180 m², or as set by an approved development footprint plan.'
+        };
         const percent = areaSqm < 200 ? 80 : areaSqm < 300 ? 70 : areaSqm < 400 ? 60 : 50;
-        return rule(percent, 'Brisbane Dwelling house (small lot) code AO8. Check the applicable neighbourhood plan and any approved building envelope.');
+        return {
+          ...rule(percent, 'City Plan AO8. Check any applicable neighbourhood plan and approved building envelope.', BCC_SMALL_LOT_SOURCE, 'City Plan · 9.3.8 AO8'),
+          benchmark: '80% for 180–<200 m², 70% for 200–<300 m², 60% for 300–<400 m², and 50% from 400 m².'
+        };
       }
       case 'scrc-residential':
       case 'scrc-rural':
@@ -3032,17 +3072,18 @@
         return QDC_SITE_COVERAGE;
       case 'gccc-low':
       case 'gccc-low-small':
-        return rule(50, 'Gold Coast Low density residential zone code RO2 for a dwelling house.', GOLD_COAST_SITE_COVERAGE_SOURCE);
+        return rule(50, 'Gold Coast Low density residential zone code RO2 for a dwelling house.', GOLD_COAST_SITE_COVERAGE_SOURCE, '6.2.1 · RO2');
       case 'gccc-lowMedium':
       case 'gccc-lowMedium-small': {
         const source = GOLD_COAST_SITE_COVERAGE_SOURCE;
         if (hasArea && areaSqm >= 400) {
-          return rule(50, 'Gold Coast City Plan Table 6.2.2-3 for houses up to 12 m on lots of at least 400 m². Rear lots also have a 50% limit under RO2.', source);
+          return rule(50, 'Gold Coast City Plan Table 6.2.2-3 for houses up to 12 m on lots of at least 400 m². Rear lots also have a 50% limit under RO2.', source, 'Table 6.2.2-3 / RO2');
         }
         return {
           value: '60% or 50%',
           detail: 'Table 6.2.2-3 gives 60% for houses up to 12 m on lots under 400 m². The limit is 50% on lots of at least 400 m² or for houses on rear lots.',
-          source
+          source,
+          clause: 'Table 6.2.2-3 / RO2'
         };
       }
       case 'gccc-medium':
@@ -3051,39 +3092,41 @@
       case 'gccc-high-small': {
         if (!hasArea) break;
         const smallLotLimit = regime.startsWith('gccc-high') ? 70 : 60;
-        return rule(areaSqm < 400 ? smallLotLimit : 50, 'Gold Coast City Plan zone code AO2 for a dwelling house. Check overlays and approved plans.', GOLD_COAST_SITE_COVERAGE_SOURCE);
+        return rule(areaSqm < 400 ? smallLotLimit : 50, 'Gold Coast City Plan zone code AO2 for a dwelling house. Check overlays and approved plans.', GOLD_COAST_SITE_COVERAGE_SOURCE, 'Zone code AO2');
       }
       case 'logan-lowAcreage':
-        return rule(20, 'Logan dwelling house code AO3, Acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
+        return rule(20, 'Logan dwelling house code AO3, Acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE, '9.3.2 · AO3(c)');
       case 'logan-lowSmallAcreage':
-        return rule(35, 'Logan dwelling house code AO3, Small acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
+        return rule(35, 'Logan dwelling house code AO3, Small acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE, '9.3.2 · AO3(b)');
       case 'logan-low':
-        if (/\bsmall[\s-]+lot\b/i.test(labels)) return rule(60, 'Logan dwelling house code AO3, Small lot precinct.', LOGAN_SITE_COVERAGE_SOURCE);
-        if (/\bsmall[\s-]+acreage\b/i.test(labels)) return rule(35, 'Logan dwelling house code AO3, Small acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
-        if (/\bacreage\b/i.test(labels)) return rule(20, 'Logan dwelling house code AO3, Acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE);
-        if (/\b(?:large suburban|suburban|village)\b/i.test(labels)) return rule(50, 'Logan Low density residential zone code for the identified precinct.', LOGAN_LOW_DENSITY_SITE_COVERAGE_SOURCE);
+        if (/\bsmall[\s-]+lot\b/i.test(labels)) return rule(60, 'Logan dwelling house code AO3, Small lot precinct.', LOGAN_SITE_COVERAGE_SOURCE, '9.3.2 · AO3(a)');
+        if (/\bsmall[\s-]+acreage\b/i.test(labels)) return rule(35, 'Logan dwelling house code AO3, Small acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE, '9.3.2 · AO3(b)');
+        if (/\bacreage\b/i.test(labels)) return rule(20, 'Logan dwelling house code AO3, Acreage precinct.', LOGAN_SITE_COVERAGE_SOURCE, '9.3.2 · AO3(c)');
+        if (/\b(?:large suburban|suburban|village)\b/i.test(labels)) return rule(50, 'Logan Low density residential zone code for the identified precinct.', LOGAN_LOW_DENSITY_SITE_COVERAGE_SOURCE, '6.2.5 · AO18 / AO24 / AO26');
         return {
           value: '20%, 35%, 50% or 60%',
           detail: 'Confirm the mapped precinct. Acreage is 20%, Small acreage 35%, suburban or village 50% and Small lot 60%.',
-          source: LOGAN_LOW_DENSITY_SITE_COVERAGE_SOURCE
+          source: LOGAN_LOW_DENSITY_SITE_COVERAGE_SOURCE,
+          clause: '6.2.5 · Site cover by precinct'
         };
       case 'logan-lowMedium':
-        if (/\bapartment precinct\b/i.test(labels)) return rule(45, 'Logan Low-medium density residential zone code AO9, Apartment precinct.', LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE);
-        if (/\btownhouse precinct\b/i.test(labels)) return rule(60, 'Logan Low-medium density residential zone code AO10, Townhouse precinct.', LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE);
+        if (/\bapartment precinct\b/i.test(labels)) return rule(45, 'Logan Low-medium density residential zone code AO9, Apartment precinct.', LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE, '6.2.7 · AO9');
+        if (/\btownhouse precinct\b/i.test(labels)) return rule(60, 'Logan Low-medium density residential zone code AO10, Townhouse precinct.', LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE, '6.2.7 · AO10');
         return {
           value: '45% or 60%',
           detail: 'Logan Low-medium density residential zone code AO9 and AO10 give 45% in the Apartment precinct and 60% in the Townhouse precinct. Confirm which precinct applies.',
-          source: LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE
+          source: LOGAN_LOW_MEDIUM_SITE_COVERAGE_SOURCE,
+          clause: '6.2.7 · AO9 / AO10'
         };
       case 'logan-emerging':
       case 'logan-environmental':
       case 'logan-rural':
       case 'logan-ruralResidential':
-        return { areaLimitSqm: 700, detail: 'Logan dwelling house code AO3(d) sets an area cap for this zone.', source: LOGAN_SITE_COVERAGE_SOURCE };
+        return { areaLimitSqm: 700, detail: 'Logan dwelling house code AO3(d) sets an area cap for this zone.', source: LOGAN_SITE_COVERAGE_SOURCE, clause: '9.3.2 · AO3(d)' };
       case 'mbrc-coastal':
       case 'mbrc-suburban':
         if (context?.route === regime.slice('mbrc-'.length)) {
-          return rule(50, 'Moreton Bay site cover provision for the identified residential precinct.', MBRC_SITE_COVERAGE_SOURCE);
+          return rule(50, 'Moreton Bay site cover provision for the identified residential precinct.', MBRC_SITE_COVERAGE_SOURCE, 'Site cover by precinct');
         }
         if (context?.route === 'general-residential') {
           const urbanLimit = hasArea ? (areaSqm <= 300 ? 75 : areaSqm <= 400 ? 70 : 60) : null;
@@ -3091,46 +3134,48 @@
           return {
             value: options.map(percent => `${percent}%`).join(' or '),
             detail: `Confirm the precinct. For a standard detached house up to 8.5 m, Coastal and Suburban are 50%, Next generation is 60%, and Urban is ${urbanLimit ? `${urbanLimit}% for this lot area` : 'based on lot area'}. See RAD5 and Tables 9.3.1.8–9.3.1.9.`,
-            source: MBRC_SITE_COVERAGE_SOURCE
+            source: MBRC_SITE_COVERAGE_SOURCE,
+            clause: 'RAD5 · Tables 9.3.1.8–9.3.1.9'
           };
         }
         break;
       case 'mbrc-nextgen':
         if (context?.hasEmerging) {
           if (!context.hasTransition) break;
-          return rule(60, 'RAD5 and Table 9.3.1.8 apply to developed lots in the Transition precinct. 60% is the benchmark for a standard detached house up to 8.5 m building height.', MBRC_SITE_COVERAGE_SOURCE);
+          return rule(60, 'RAD5 and Table 9.3.1.8 apply to developed lots in the Transition precinct. 60% is the benchmark for a standard detached house up to 8.5 m building height.', MBRC_SITE_COVERAGE_SOURCE, 'Table 9.3.1.8');
         }
-        return rule(60, 'Table 9.3.1.8 benchmark for standard detached houses up to 8.5 m building height. Other designs and heights require a check.', MBRC_SITE_COVERAGE_SOURCE);
+        return rule(60, 'Table 9.3.1.8 benchmark for standard detached houses up to 8.5 m building height. Other designs and heights require a check.', MBRC_SITE_COVERAGE_SOURCE, 'Table 9.3.1.8');
       case 'mbrc-caboolture-west-nextgen':
-        return rule(60, 'Table 9.3.1.8 benchmark for standard detached houses up to 8.5 m building height. Other designs and heights require a check.', MBRC_SITE_COVERAGE_SOURCE);
+        return rule(60, 'Table 9.3.1.8 benchmark for standard detached houses up to 8.5 m building height. Other designs and heights require a check.', MBRC_SITE_COVERAGE_SOURCE, 'Table 9.3.1.8');
       case 'mbrc-urban': {
         if (!hasArea || context?.hasMorayfield) break;
         const percent = areaSqm <= 300 ? 75 : areaSqm <= 400 ? 70 : 60;
-        return rule(percent, 'Table 9.3.1.9 benchmark for houses up to 8.5 m building height. Check the table for taller designs.', MBRC_SITE_COVERAGE_SOURCE);
+        return rule(percent, 'Table 9.3.1.9 benchmark for houses up to 8.5 m building height. Check the table for taller designs.', MBRC_SITE_COVERAGE_SOURCE, 'Table 9.3.1.9');
       }
       case 'mbrc-rural-residential': {
         if (!hasArea) break;
         const detail = 'Moreton Bay limit for total roofed area in the Rural residential zone or Caboolture West Rural living precinct.';
-        if (areaSqm < 1500) return rule(50, detail, MBRC_SITE_COVERAGE_SOURCE);
-        if (areaSqm <= 3000) return { areaLimitSqm: 750, detail, source: MBRC_SITE_COVERAGE_SOURCE };
-        if (areaSqm <= 6000) return rule(25, detail, MBRC_SITE_COVERAGE_SOURCE);
-        return { areaLimitSqm: 1500, detail, source: MBRC_SITE_COVERAGE_SOURCE };
+        const clause = 'Rural residential · site cover';
+        if (areaSqm < 1500) return rule(50, detail, MBRC_SITE_COVERAGE_SOURCE, clause);
+        if (areaSqm <= 3000) return { areaLimitSqm: 750, detail, source: MBRC_SITE_COVERAGE_SOURCE, clause };
+        if (areaSqm <= 6000) return rule(25, detail, MBRC_SITE_COVERAGE_SOURCE, clause);
+        return { areaLimitSqm: 1500, detail, source: MBRC_SITE_COVERAGE_SOURCE, clause };
       }
       case 'rcc-ldr2':
-        return rule(30, 'Redland City Plan alternative site cover provision for the LDR2 precinct.');
+        return rule(30, 'Redland City Plan alternative site cover provision for the LDR2 precinct.', REDLAND_SITE_COVERAGE_SOURCE, 'Site cover · LDR2');
       case 'rcc-ldr4':
       case 'rcc-ldr5':
         return QDC_SITE_COVERAGE;
       case 'rcc-default':
         if (/\bLDR\s*[-–]?\s*[13]\b/i.test(labels)) {
-          return rule(30, 'Redland City Plan alternative site cover provision for the identified precinct.');
+          return rule(30, 'Redland City Plan alternative site cover provision for the identified precinct.', REDLAND_SITE_COVERAGE_SOURCE, 'Site cover · LDR1–LDR3');
         }
-        return { value: '30% or 50%', detail: 'Redland’s design and siting guide gives 30% for LDR1–LDR3. The 50% QDC benchmark applies where the QDC governs.' };
+        return { value: '30% or 50%', detail: 'Redland’s design and siting guide gives 30% for LDR1–LDR3. The 50% QDC benchmark applies where the QDC governs.', source: REDLAND_SITE_COVERAGE_SOURCE, clause: 'Site cover by precinct' };
     }
     return { value: 'Check planning scheme', detail: 'Confirm the applicable dwelling house site cover provision and any approved development footprint.' };
   }
 
-  function reportSiteCoverageLotArea(results, qscfData, lot) {
+  function reportCadastralLotArea(qscfData, lot) {
     const lotPlan = qscfCompactLotPlan(lot);
     const parcel = qscfData?.parcel;
     if (lotPlan && qscfData?.ok && qscfData.parcelPartCount === 1 && qscfCompactLotPlan(parcel?.lotplan) === lotPlan) {
@@ -3141,7 +3186,7 @@
         if (/^hectares?$/i.test(unit)) return area * 10000;
       }
     }
-    return results.areaSqm;
+    return null;
   }
 
   function reportSiteCoverageValue(coverage, lotAreaSqm) {
@@ -3161,6 +3206,87 @@
     return value;
   }
 
+  const REPORT_QDC_DOCUMENTS = {
+    '1.1': { url: 'https://www.hpw.qld.gov.au/__data/assets/pdf_file/0010/4303/mp1-1.pdf', a2: 11, a3: 13 },
+    '1.2': { url: 'https://www.housing.qld.gov.au/__data/assets/pdf_file/0012/4305/mp1-2.pdf', a2: 9, a3: 11 }
+  };
+
+  function buildSetbackReferences(results, rows, coverage, lotAreaSqm, primarySource) {
+    const references = [];
+    const makeRow = (item, clause, benchmark, url) => ({ item, clause, benchmark, url });
+    const areaPart = Number.isFinite(lotAreaSqm) && lotAreaSqm > 0 ? (lotAreaSqm < 450 ? '1.1' : '1.2') : null;
+    const reportPart = /\bMP (1\.[12])\b/.exec(results.sourceLabel || '')?.[1];
+    const road = rows.find(row => /\b(?:road|primary street)\b/i.test(row.boundary || row.label) &&
+      ((reportPart === '1.2' && row.value === '6 m') || /^QDC MP 1\.1\s*\/\s*MP 1\.2$/.test(row.value)));
+    const roadPart = reportPart || areaPart;
+    if (road && roadPart) {
+      const benchmark = roadPart === '1.2'
+        ? '6 m for detached houses. Adjoining-house and corner-lot provisions may apply.'
+        : '3 m on access streets or 4 m on collector streets. Check the street type and corner-lot rules.';
+      references.push(makeRow('Road frontage', `QDC MP ${roadPart} · ${roadPart === '1.1' ? 'Table A1' : 'A1(a)'}`, benchmark,
+        `${REPORT_QDC_DOCUMENTS[roadPart].url}#page=6`));
+    }
+
+    const sideRear = rows.find(row => /\b(?:side|rear)\b/i.test(row.boundary || row.label) &&
+      /\bQDC (?:Table A2|A2\(a\)|MP 1\.2 (?:side\/rear height band|2 m plus))/.test(row.detail));
+    const sidePart = /\bMP (1\.[12])\b/.exec(sideRear?.detail || '')?.[1] || reportPart || areaPart;
+    if (sideRear && sidePart) {
+      const frontage = results.dimensions?.frontage ?? results.dimensions?.width;
+      const band = Number.isFinite(frontage) && frontage > 0 ? qdcNarrowFrontageRow(frontage) : null;
+      const tableApplies = /\bTable A2\b/.test(sideRear.detail);
+      let benchmark;
+      if (Number.isFinite(results.wallHeight) && results.wallHeight > 7.5) {
+        benchmark = '2 m plus 0.5 m per 3 m, or part of 3 m, above 7.5 m.';
+      } else if (tableApplies && band) {
+        benchmark = `${band.label} frontage: ${band.low} m up to 4.5 m high, or ${band.mid} m above 4.5 m and up to 7.5 m high.`;
+      } else if (!tableApplies) {
+        benchmark = 'Standard bands: 1.5 m up to 4.5 m high, or 2 m above 4.5 m and up to 7.5 m high.';
+      }
+      if (benchmark) references.push(makeRow(sideRear.boundary || sideRear.label,
+        `QDC MP ${sidePart} · ${tableApplies ? 'Table A2' : 'A2'}`,
+        benchmark, `${REPORT_QDC_DOCUMENTS[sidePart].url}#page=${REPORT_QDC_DOCUMENTS[sidePart].a2}`));
+    }
+
+    for (const row of rows) {
+      if (!row.reference) continue;
+      const { item, clause, benchmark, url } = row.reference;
+      references.push(makeRow(item || row.boundary || row.label, clause, benchmark, url || primarySource?.url));
+    }
+
+    const mbrcTable = /^MBRC Dwelling house code (Table 9\.3\.1\.[3-7])$/.exec(results.sourceLabel || '')?.[1];
+    const front = rows.find(row => row.boundary === 'Primary frontage');
+    if (mbrcTable && front && results.context?.route && results.context.route !== 'general-residential' && !results.context.hasMorayfield) {
+      references.push(makeRow('Primary frontage', `Moreton Bay · ${mbrcTable}`,
+        `${front.value} to the wall for the selected wall-height band.`, primarySource?.url));
+    }
+
+    const bccStandardLot = results.regime === 'standard-lot';
+    if (coverage.source === QDC_SITE_COVERAGE_SOURCE || bccStandardLot) {
+      const coverPart = bccStandardLot ? '1.2' : areaPart || reportPart;
+      const doc = REPORT_QDC_DOCUMENTS[coverPart];
+      references.push(makeRow(bccStandardLot ? 'Site cover baseline' : 'Site cover', coverPart ? `QDC MP ${coverPart} · A3` : 'QDC MP 1.1 / 1.2 · A3',
+        'Up to 50% of the lot for buildings and structures with impervious roofs, where this provision applies.',
+        doc ? `${doc.url}#page=${doc.a3}` : QDC_SITE_COVERAGE_SOURCE.url));
+    }
+    if (coverage.clause) {
+      const coverSource = coverage.source || primarySource;
+      const limit = coverage.benchmark || coverage.value || (coverage.areaLimitSqm
+        ? `${coverage.areaLimitSqm.toLocaleString('en-AU')} m² cap`
+        : `${coverage.percent}% of lot area`);
+      references.push(makeRow('Site cover', coverage.clause, limit, coverage.referenceUrl || coverSource?.url));
+    }
+    return references;
+  }
+
+  function renderSetbackReferenceTable(references) {
+    return `<table class="report-setback-reference" aria-label="Planning reference excerpts">
+      <thead><tr><th scope="col">Source provision</th><th scope="col">Published benchmark</th></tr></thead>
+      <tbody>${references.map(row => `<tr><th scope="row">${htmlEsc(row.item)}
+        <small>${row.url ? `<a href="${htmlEsc(row.url)}" target="_blank" rel="noopener">${htmlEsc(row.clause)}</a>` : htmlEsc(row.clause)}</small>
+        </th><td>${htmlEsc(row.benchmark)}</td></tr>`).join('')}</tbody>
+    </table>`;
+  }
+
   function reportSetbackCondition(detail) {
     return String(detail ?? '')
       .replace(/(QDC Table A2) narrow frontage band .+?(?=\.(?:\s|$)|$)/i, '$1')
@@ -3174,10 +3300,12 @@
     const primarySource = results?.sourceLabel ? { label: results.sourceLabel, url: results.sourceUrl } : results?.sources?.[0];
     const visibleSources = [primarySource].filter(Boolean);
     let coverage;
+    let references = [];
     const hasResults = rows.length > 0;
     if (hasResults) {
-      const lotAreaSqm = reportSiteCoverageLotArea(results, qscfData, lot);
+      const lotAreaSqm = reportCadastralLotArea(qscfData, lot) ?? results.areaSqm;
       coverage = resolveReportSiteCoverage({ ...results, areaSqm: lotAreaSqm });
+      references = buildSetbackReferences(results, rows, coverage, lotAreaSqm, primarySource);
       rows.push({ boundary: 'Allowed site coverage', value: reportSiteCoverageValue(coverage, lotAreaSqm),
         detail: coverage.detail, summaryDetail: coverage.summaryDetail, siteCoverage: true });
       const specificQdcSource = coverage.source === QDC_SITE_COVERAGE_SOURCE && /^Queensland Development Code MP 1\.[12]$/.test(primarySource?.label);
@@ -3202,12 +3330,19 @@
       ...tableRows.filter(row => row.detail && row.detail !== row.summary).map(row => `${row.label}: ${row.detail}`),
       ...notes
     ];
+    const referenceTable = references.length ? renderSetbackReferenceTable(references) : '';
+    const separateReferencePage = !!referenceTable && (tableRows.length > 7 ||
+      tableRows.reduce((length, row) => length + String(row.summary).length, 0) > 750);
 
     return {
       id: 'setbacks',
       title: 'Setbacks',
       kind: 'setbacks',
       summaryNote: hasResults ? 'Setbacks and site coverage' : 'Results unavailable for this parcel',
+      referencePage: separateReferencePage ? {
+        id: 'setback-references', title: 'Setback references', kind: 'setbacks', summary: false,
+        html: referenceTable
+      } : null,
       html: [
         hasResults ? `<p class="report-setback-context">${htmlEsc(context.join(' · '))}</p>
           <table class="report-setback-table" aria-label="Indicative setbacks and site coverage">
@@ -3216,7 +3351,11 @@
               <th scope="row">${htmlEsc(row.label)}</th>
               <td><strong>${htmlEsc(row.value)}</strong>${row.summary ? `<small>${htmlEsc(row.summary)}</small>` : ''}</td></tr>`).join('')}</tbody>
           </table>` : `<p>${htmlEsc(notes[0] || 'Setback results are unavailable for this parcel.')}</p>`,
-        visibleSources.length ? `<p class="report-setback-sources">${visibleSources.map(sourceLink).join(' · ')}</p>` : '',
+        visibleSources.length || separateReferencePage ? `<p class="report-setback-sources">${[
+          ...visibleSources.map(sourceLink),
+          ...(separateReferencePage ? ['<a href="#setback-references">View setback references</a>'] : [])
+        ].join(' · ')}</p>` : '',
+        referenceTable && !separateReferencePage ? `<section class="report-setback-reference-section"><h2>Planning reference</h2>${referenceTable}</section>` : '',
         hasResults && (extraNotes.length || extraSources.length) ? `<details class="report-setback-details">
           <summary>Calculation notes</summary>
           ${extraNotes.length ? `<ul>${extraNotes.map(note => `<li>${htmlEsc(note)}</li>`).join('')}</ul>` : ''}
@@ -3265,7 +3404,10 @@
           ...page,
           id:page.id||`detail-${slug(page.title)||index+1}`
         }));
-        if(setbackResults!==undefined) supplementalPages.unshift(buildSetbackReportPage(setbackResults,qscfData,lot));
+        if(setbackResults!==undefined){
+          const setbacks=buildSetbackReportPage(setbackResults,qscfData,lot);
+          supplementalPages.unshift(setbacks, ...[setbacks.referencePage].filter(Boolean));
+        }
         const scopedReportShots=(Array.isArray(shots)?shots:[])
           .filter(Boolean)
           .map(shot=>({...shot,mappingScope:propertyReportMappingScope(shot)}));
@@ -3311,19 +3453,20 @@
           ".page-footer{position:absolute;left:0;right:0;bottom:0;height:10mm;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:8mm;background:#000;color:#fff;font-size:7.5px;font-weight:400}.page-footer span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.page-footer span:last-child{flex:0 0 auto}",
           ".page-content{min-height:0;display:flex;flex-direction:column}.page-title{margin:3.5mm 0 3mm;font-size:23px;line-height:1;font-weight:800;letter-spacing:-.25px}",
           ".property-meta{margin-bottom:3.5mm;font-size:10px}.badges{display:flex;align-items:center;gap:1.5mm;margin-bottom:2.5mm}.badge-pill{display:inline-flex;align-items:center;min-height:6mm;border:.35mm solid #767b82;border-radius:4mm;padding:.6mm 2.2mm;background:#fff;font-size:9px;white-space:nowrap}.property-kv{display:flex;flex-direction:column;gap:1.6mm}",
-          ".property-map{position:relative;min-height:0;flex:1;margin-top:3.5mm;border-radius:4mm;overflow:hidden;background:#e8eaed}.property-map-static{display:block;width:100%;height:100%;object-fit:cover}.property-map .map-scale{position:absolute;right:3mm;bottom:2.5mm;margin:0;padding:1mm 1.6mm;border-radius:1mm;background:rgba(255,255,255,.88);font-size:7.5px;font-weight:500;color:#111}",
+          ".property-map{position:relative;min-height:0;flex:1;margin-top:3.5mm;overflow:hidden;background:#e8eaed}.property-map-static{display:block;width:100%;height:100%;object-fit:cover}.property-map .map-scale{position:absolute;right:3mm;bottom:2.5mm;margin:0;padding:1mm 1.6mm;border-radius:1mm;background:rgba(255,255,255,.88);font-size:7.5px;font-weight:500;color:#111}",
           ".summary-page .page-title{margin-top:6mm;margin-bottom:6mm}.summary-grid{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(var(--summary-rows),14mm);align-content:start;gap:0 3mm;min-height:0;flex:1;padding-bottom:2mm}.summary-item{position:relative;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:1.4mm 9mm 1.4mm 2mm;border:.3mm solid var(--line);border-bottom:0;text-decoration:none;background:#fff;overflow:hidden}.summary-item.column-end,.summary-item:last-child{border-bottom:.3mm solid var(--line)}.summary-title{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary-count{font-size:8px;font-weight:500}.summary-note{font-size:8px;color:#4c5056;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.summary-chevron{position:absolute;right:3mm;top:50%;width:2.5mm;height:2.5mm;border-top:.55mm solid #111;border-right:.55mm solid #111;transform:translateY(-50%) rotate(45deg)}.summary-empty{padding:5mm;border:.3mm solid var(--line);font-size:11px}",
-          ".overlay-page .page-title{margin-top:5mm;margin-bottom:4mm}.overlay-actions{display:flex;gap:2mm;margin-bottom:3mm}.action-link{display:inline-flex;align-items:center;min-height:6mm;padding:.8mm 2.4mm;border:.3mm solid #777;border-radius:4mm;text-decoration:none;font-size:8px;font-weight:700;background:#fff}.overlay-layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(55mm,.8fr);gap:4mm;min-height:0;flex:1}.overlay-map{position:relative;min-height:0;border-radius:4mm;overflow:hidden;background:#e8eaed}.overlay-map>img{display:block;width:100%;height:100%;object-fit:cover}.overlay-map .map-scale{position:absolute;right:3mm;bottom:2.5mm;margin:0;padding:1mm 1.6mm;border-radius:1mm;background:rgba(255,255,255,.9);font-size:7.5px;color:#111}.report-panzoom{touch-action:none;cursor:grab;outline:none}.report-panzoom.is-dragging{cursor:grabbing}.report-panzoom:focus-visible{box-shadow:0 0 0 .8mm rgba(32,84,212,.55)}.report-panzoom-image{transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}.panzoom-hint{position:absolute;z-index:3;left:2.5mm;top:2.5mm;padding:1.2mm 1.7mm;border-radius:2mm;background:rgba(255,255,255,.92);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.15);font-size:7px;font-weight:700;pointer-events:none}.panzoom-controls{position:absolute;z-index:4;right:2.5mm;top:2.5mm;display:flex;align-items:center;gap:.8mm;padding:1mm;border-radius:2mm;background:rgba(255,255,255,.94);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.18)}.panzoom-controls button{width:7mm;height:7mm;padding:0;border:.3mm solid #8d9299;border-radius:1.5mm;background:#fff;color:#111;font:800 13px/1 'Hanken Grotesk',Arial,sans-serif;cursor:pointer}.panzoom-controls button:hover,.panzoom-controls button:focus-visible{border-color:#2054d4;background:#eef3ff}.panzoom-controls .panzoom-reset{width:auto;min-width:12mm;padding:0 1.6mm;font-size:7px}.panzoom-level{min-width:10mm;text-align:center;font-size:7px;font-weight:800}",
-          ".legend-panel{min-height:0;padding:3mm;border:.3mm solid var(--line);border-radius:3mm;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable;font-size:9px}.legend-heading{position:sticky;top:-3mm;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:3mm;margin:-3mm -3mm 2mm;padding:2.2mm 3mm;background:#fff;border-bottom:.3mm solid var(--line);font-size:9px}.legend-heading span{color:var(--muted);font-size:7px;font-weight:500}.legend-panel .leg{font-size:8px;line-height:1.3}.legend-panel .row{display:flex;align-items:center;gap:2mm;margin:1.5mm 0}.legend-panel .swbox{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:5mm;height:4.5mm;padding:.3mm;border:.3mm solid #9aa0a6;border-radius:.8mm;overflow:hidden;background:#fff}.legend-panel .swbox img,.legend-panel .swbox svg,.legend-panel .swbox canvas{width:100%;height:100%;display:block;object-fit:contain}.dense-legend .leg{font-size:7.2px;line-height:1.2}.dense-legend .row{margin:.9mm 0}.note{display:block;margin:0 0 3mm;padding:2.5mm;border-radius:2mm;background:#f1f2f4;font-size:9px;font-weight:700}",
-          ".detail-panel{min-height:0;overflow-y:auto;padding:3mm;border:.3mm solid var(--line);border-radius:3mm;font-size:9px}.detail-panel table{width:100%;border-collapse:collapse}.detail-panel th,.detail-panel td{padding:2mm;border-top:.3mm solid var(--line);vertical-align:top;text-align:left}.detail-panel tbody th{width:30%;color:var(--muted)}.detail-panel thead th{width:auto;color:var(--ink)}.detail-panel section+section{margin-top:3mm}.detail-panel p{margin:0 0 3mm}.detail-panel ul{margin:2mm 0;padding-left:6mm}.detail-panel li{margin:1.5mm 0}.detail-panel a{font-weight:700}",
+          ".overlay-page .page-title{margin-top:5mm;margin-bottom:4mm}.overlay-actions{display:flex;gap:2mm;margin-bottom:3mm}.action-link{display:inline-flex;align-items:center;min-height:6mm;padding:.8mm 2.4mm;border:.3mm solid #777;border-radius:4mm;text-decoration:none;font-size:8px;font-weight:700;background:#fff}.overlay-layout{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(55mm,.8fr);gap:4mm;min-height:0;flex:1}.overlay-map{position:relative;min-height:0;overflow:hidden;background:#e8eaed}.overlay-map>img{display:block;width:100%;height:100%;object-fit:cover}.overlay-map .map-scale{position:absolute;right:3mm;bottom:2.5mm;margin:0;padding:1mm 1.6mm;border-radius:1mm;background:rgba(255,255,255,.9);font-size:7.5px;color:#111}.report-panzoom{touch-action:none;cursor:grab;outline:none}.report-panzoom.is-dragging{cursor:grabbing}.report-panzoom:focus-visible{box-shadow:0 0 0 .8mm rgba(32,84,212,.55)}.report-panzoom-image{transform-origin:0 0;will-change:transform;user-select:none;-webkit-user-drag:none}.panzoom-hint{position:absolute;z-index:3;left:2.5mm;top:2.5mm;padding:1.2mm 1.7mm;border-radius:2mm;background:rgba(255,255,255,.92);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.15);font-size:7px;font-weight:700;pointer-events:none}.panzoom-controls{position:absolute;z-index:4;right:2.5mm;top:2.5mm;display:flex;align-items:center;gap:.8mm;padding:1mm;border-radius:2mm;background:rgba(255,255,255,.94);box-shadow:0 .7mm 2.5mm rgba(0,0,0,.18)}.panzoom-controls button{width:7mm;height:7mm;padding:0;border:.3mm solid #8d9299;border-radius:1.5mm;background:#fff;color:#111;font:800 13px/1 'Hanken Grotesk',Arial,sans-serif;cursor:pointer}.panzoom-controls button:hover,.panzoom-controls button:focus-visible{border-color:#2054d4;background:#eef3ff}.panzoom-controls .panzoom-reset{width:auto;min-width:12mm;padding:0 1.6mm;font-size:7px}.panzoom-level{min-width:10mm;text-align:center;font-size:7px;font-weight:800}",
+          ".legend-panel{min-height:0;padding:3mm;border:.3mm solid var(--line);overflow-wrap:anywhere;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable;font-size:9px}.legend-heading{position:sticky;top:-3mm;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:3mm;margin:-3mm -3mm 2mm;padding:2.2mm 3mm;background:#fff;border-bottom:.3mm solid var(--line);font-size:9px}.legend-heading span{color:var(--muted);font-size:7px;font-weight:500}.legend-panel .leg{font-size:8px;line-height:1.3}.legend-panel .row{display:flex;align-items:center;gap:2mm;margin:1.5mm 0}.legend-panel .swbox{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:5mm;height:4.5mm;padding:.3mm;border:.3mm solid #9aa0a6;border-radius:.8mm;overflow:hidden;background:#fff}.legend-panel .swbox img,.legend-panel .swbox svg,.legend-panel .swbox canvas{width:100%;height:100%;display:block;object-fit:contain}.dense-legend .leg{font-size:7.2px;line-height:1.2}.dense-legend .row{margin:.9mm 0}.note{display:block;margin:0 0 3mm;padding:2.5mm;border-radius:2mm;background:#f1f2f4;font-size:9px;font-weight:700}",
+          ".detail-panel{min-height:0;overflow-y:auto;padding:3mm;border:.3mm solid var(--line);overflow-wrap:anywhere;font-size:9px}.detail-panel table{width:100%;border-collapse:collapse}.detail-panel th,.detail-panel td{padding:2mm;border-top:.3mm solid var(--line);vertical-align:top;text-align:left}.detail-panel tbody th{width:30%;color:var(--muted)}.detail-panel thead th{width:auto;color:var(--ink)}.detail-panel section+section{margin-top:3mm}.detail-panel p{margin:0 0 3mm}.detail-panel ul{margin:2mm 0;padding-left:6mm}.detail-panel li{margin:1.5mm 0}.detail-panel a{font-weight:700}",
           ".setback-page{break-inside:avoid-page}.setback-page .page-title{flex:0 0 auto;margin:5mm 0 2mm}.setback-page .detail-panel{width:100%;max-width:205mm;padding:0;border:0;font-size:11px;line-height:1.3}",
           ".setback-page .report-setback-context{margin:0 0 4mm;color:#515b6b}.setback-page .report-setback-table{table-layout:fixed;border-bottom:1px solid #d6dde6}.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding:2.1mm 2.75mm;border-top:1px solid #d6dde6;overflow-wrap:anywhere}",
           ".setback-page .report-setback-table thead th{border-top:0;color:#515b6b;font-size:9.5px;font-weight:700}.report-setback-table thead th:first-child{width:41%}.setback-page .report-setback-table tbody th{color:var(--ink);font-weight:600}.report-setback-table td strong{font-size:12px}.report-setback-table td small{display:block;margin-top:.6mm;color:#515b6b;font-size:9.5px}.report-site-cover{background:#f2f6ff}.report-site-cover td strong{color:#173f96}",
           ".setback-page .report-setback-sources{margin:2.7mm 0 0;font-size:9.5px;color:#515b6b}.report-setback-sources a{color:#124fae;text-underline-offset:2px}.report-setback-details{margin-top:3mm;font-size:10px;color:#515b6b}.report-setback-details summary{width:fit-content;cursor:pointer}.setback-page .report-setback-details li{margin:1mm 0}",
+          ".report-setback-reference-section{margin-top:5mm}.report-setback-reference-section h2{margin:0 0 2mm;font-size:13px;line-height:1.2}.setback-page .report-setback-reference{table-layout:fixed;border-bottom:1px solid #d6dde6;font-size:10px}.setback-page .report-setback-reference th,.setback-page .report-setback-reference td{padding:1.5mm 2.75mm;border-top:1px solid #d6dde6;overflow-wrap:anywhere}.setback-page .report-setback-reference thead th{border-top:0;background:#f3f5f8;color:#515b6b;font-size:9.5px}.report-setback-reference thead th:first-child{width:41%}.setback-page .report-setback-reference tbody th{color:var(--ink);font-weight:600}.report-setback-reference small{display:block;margin-top:.5mm;color:#515b6b;font-size:9px}.report-setback-reference a{color:#124fae;text-underline-offset:2px}",
           "@media print{.setback-page .report-setback-table th,.setback-page .report-setback-table td{padding-block:1.2mm}.setback-page .detail-panel:has(.report-setback-table tbody tr:nth-child(9)){max-width:none}.setback-page .report-setback-table:has(tbody tr:nth-child(9)) th,.setback-page .report-setback-table:has(tbody tr:nth-child(9)) td{padding-block:.8mm}.report-setback-table td small{line-height:1.16;margin-top:.35mm}.report-setback-details{display:none!important}}",
           ".flood-copy,.disclaimer-copy{max-width:225mm;margin-top:8mm;font-size:15px;line-height:1.5}.flood-copy p,.disclaimer-copy p{margin:0 0 5mm}.flood-link{display:inline-flex;padding:2.5mm 4mm;border-radius:5mm;background:#000;color:#fff;text-decoration:none;font-size:11px;font-weight:700}.disclaimer-lead{font-size:18px;font-weight:700}.disclaimer-list{margin:5mm 0 0;padding-left:7mm}.disclaimer-list li{margin:3mm 0}.disclaimer-foot{margin-top:7mm;padding-top:4mm;border-top:.3mm solid var(--line);font-size:10px;color:var(--muted)}",
           ".report-export-bar{position:fixed;z-index:10000;right:16px;bottom:16px}.report-export-button{min-width:170px;min-height:52px;padding:13px 20px;border:2px solid #fff;border-radius:12px;background:#2054d4;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 3px rgba(32,84,212,.28);font:800 14px/1.15 'Hanken Grotesk',Arial,sans-serif;letter-spacing:.1px;cursor:pointer;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}.report-export-button:hover{transform:translateY(-2px);background:#1746bd;box-shadow:0 14px 36px rgba(0,0,0,.34),0 0 0 4px rgba(32,84,212,.32)}.report-export-button:focus-visible{outline:none;box-shadow:0 10px 32px rgba(0,0,0,.3),0 0 0 5px rgba(32,84,212,.4)}.pdf-map-hint{display:none}",
-          "@media screen and (max-width:1150px){body{padding:0}.report-page{width:100vw;height:70.707vw;margin:0 auto 12px}.setback-page{height:auto;min-height:70.707vw}}",
+          "@media screen and (max-width:1150px){body{padding:0}.report-page{width:100%;height:70.707vw;margin:0 auto 12px}.setback-page{height:auto;min-height:70.707vw}}",
           "@media screen and (max-width:720px){.report-export-bar{right:8px;bottom:8px}}",
           "@media print{html,body{background:#fff}body{padding:0}.report-page{margin:0;box-shadow:none}.report-export-bar,.panzoom-controls,.panzoom-hint{display:none!important}.pdf-map-hint{position:absolute;z-index:4;left:2.5mm;top:2.5mm;display:block;padding:1.2mm 1.7mm;border-radius:2mm;background:rgba(255,255,255,.92);font-size:7px;font-weight:700}.property-map-static{display:block!important}.report-panzoom-image{transform:none!important}.legend-panel,.detail-panel{overflow:hidden;scrollbar-gutter:auto}.legend-heading{position:static}.legend-heading span{display:none}.dense-legend{padding:2mm}.dense-legend .legend-heading{margin:-2mm -2mm 1mm;padding:1.5mm 2mm}.dense-legend .leg{font-size:6.2px;line-height:1.08}.dense-legend .row{gap:1mm;margin:.35mm 0}.dense-legend .swbox{width:4mm;height:3.5mm}.detail-panel{font-size:7px;padding:2mm}.detail-panel th,.detail-panel td{padding:1mm}.setback-page .detail-panel{padding:0}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}",
           "</style></head><body>"
@@ -4907,23 +5050,6 @@
         return areaSqm != null ? `${Math.round(areaSqm).toLocaleString()} ${M2}` : `-- ${M2}`;
       }
 
-      const QDC_NARROW_FRONTAGE_TABLE = [
-        {min:14.5,max:15.0,low:1.425,mid:1.9,label:"14.501 m to 15 m"},
-        {min:14.0,max:14.5,low:1.35,mid:1.8,label:"14.001 m to 14.5 m"},
-        {min:13.5,max:14.0,low:1.275,mid:1.7,label:"13.501 m to 14 m"},
-        {min:13.0,max:13.5,low:1.2,mid:1.6,label:"13.001 m to 13.5 m"},
-        {min:12.5,max:13.0,low:1.125,mid:1.5,label:"12.501 m to 13 m"},
-        {min:12.0,max:12.5,low:1.05,mid:1.4,label:"12.001 m to 12.5 m"},
-        {min:11.5,max:12.0,low:0.975,mid:1.3,label:"11.501 m to 12 m"},
-        {min:11.0,max:11.5,low:0.9,mid:1.2,label:"11.001 m to 11.5 m"},
-        {min:10.5,max:11.0,low:0.825,mid:1.1,label:"10.501 m to 11 m"},
-        {min:-Infinity,max:10.5,low:0.75,mid:1.0,label:"10.5 m or less"}
-      ];
-
-      function qdcNarrowFrontageRow(frontage){
-        if(frontage == null || frontage > 15) return null;
-        return QDC_NARROW_FRONTAGE_TABLE.find(r=>frontage > r.min && frontage <= r.max) || QDC_NARROW_FRONTAGE_TABLE[QDC_NARROW_FRONTAGE_TABLE.length-1];
-      }
 
       function qdcSideRearSetbackFor(height, frontage){
         const h = Math.max(0, Number(height) || 0);

@@ -168,11 +168,12 @@
     z-index:10001;
     background:rgba(12,14,18,.75);
     backdrop-filter:blur(3px);
+    grid-template: minmax(0,1fr) / minmax(0,1fr);
     place-items:center;
     padding:16px;
   }
   #reportViewer.active{display:grid;}
-  .viewer-shell{width:min(1100px,96vw);}
+  .viewer-shell{display:grid;grid-template-rows:auto minmax(0,1fr);width:min(1100px,100%);height:min(940px,100%);min-height:0;}
   .viewer-bar{display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px}
   .viewer-btn{
     border:1px solid #d7d7d7;border-radius:999px;padding:6px 12px;font-size:12px;color:#333;
@@ -180,10 +181,13 @@
   }
   .viewer-btn:hover{background:#eee}
   #reportFrame{
+    display:block;
+    box-sizing:border-box;
     width:100%;
-    height:min(90vh,900px);
+    height:100%;
+    min-height:0;
     border:1px solid #e6e8ec;
-    border-radius:12px;
+    border-radius:0;
     background:#fff;
     box-shadow:0 20px 48px rgba(16,21,28,.12);
   }

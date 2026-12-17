@@ -12,6 +12,7 @@ import {
   createCouncilMapLegend,
   formatPropertyReportTitle,
   queryQueenslandCadastralData,
+  qdcNarrowFrontageRow,
   checkToken,
   formatRemaining,
   getReportMapScale,
@@ -1183,22 +1184,6 @@ view.ui.add(new Home({view}),"top-left");
         return {width:side,frontage:side,depth:side,source:"estimated from lot area"};
       }
       return {width:null,frontage:null,depth:null,source:"unavailable"};
-    }
-    const QDC_NARROW_FRONTAGE_TABLE=[
-      {min:14.5,max:15.0,low:1.425,mid:1.9,label:"14.501 m to 15 m"},
-      {min:14.0,max:14.5,low:1.35,mid:1.8,label:"14.001 m to 14.5 m"},
-      {min:13.5,max:14.0,low:1.275,mid:1.7,label:"13.501 m to 14 m"},
-      {min:13.0,max:13.5,low:1.2,mid:1.6,label:"13.001 m to 13.5 m"},
-      {min:12.5,max:13.0,low:1.125,mid:1.5,label:"12.501 m to 13 m"},
-      {min:12.0,max:12.5,low:1.05,mid:1.4,label:"12.001 m to 12.5 m"},
-      {min:11.5,max:12.0,low:0.975,mid:1.3,label:"11.501 m to 12 m"},
-      {min:11.0,max:11.5,low:0.9,mid:1.2,label:"11.001 m to 11.5 m"},
-      {min:10.5,max:11.0,low:0.825,mid:1.1,label:"10.501 m to 11 m"},
-      {min:-Infinity,max:10.5,low:0.75,mid:1.0,label:"10.5 m or less"}
-    ];
-    function qdcNarrowFrontageRow(frontage){
-      if(frontage==null || frontage>15) return null;
-      return QDC_NARROW_FRONTAGE_TABLE.find(r=>frontage>r.min && frontage<=r.max) || QDC_NARROW_FRONTAGE_TABLE[QDC_NARROW_FRONTAGE_TABLE.length-1];
     }
     function qdcSideRearSetbackFor(height,frontage){
       const h=Math.max(0,Number(height)||0);

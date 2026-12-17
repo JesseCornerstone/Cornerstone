@@ -7,12 +7,17 @@ import {
   applyTransportNoiseCorridorFeatureFilter,
   addTriggeredStateHeritageReportSection,
   backgroundFactor,
+  BCC_DWELLING_HOUSE_SOURCE,
+  BCC_SMALL_LOT_AMENDMENT_URL,
+  BCC_SMALL_LOT_SOURCE,
   checkToken,
   composeLandscapePropertyReport,
   createCouncilBasemapGallery,
   createCouncilMapLegend,
   formatPropertyReportTitle,
   queryQueenslandCadastralData,
+  qdcNarrowFrontageRow,
+  reportCadastralLotArea,
   formatRemaining,
   getReportMapScale,
   getQueryParam,
@@ -274,9 +279,9 @@ import {
     };
     initAccessGate();
     const CITY_PLAN_BASE="https://cityplan.brisbane.qld.gov.au/eplan/#/";
-    const QDC_MP12_URL="https://www.chde.qld.gov.au/__data/assets/pdf_file/0012/4305/mp1-2.pdf";
-    const STANDARD_LOT_RULE_URL="https://cityplan.brisbane.qld.gov.au/eplan/rules/0/162/0/0/0/264";
-    const SMALL_LOT_RULE_URL="https://cityplan.brisbane.qld.gov.au/eplan/rules/0/163/0/0/0/264";
+    const QDC_MP12_URL="https://www.housing.qld.gov.au/__data/assets/pdf_file/0012/4305/mp1-2.pdf";
+    const STANDARD_LOT_RULE_URL=BCC_DWELLING_HOUSE_SOURCE.url;
+    const SMALL_LOT_RULE_URL=BCC_SMALL_LOT_SOURCE.url;
     const BIODIVERSITY_RULE_URL="https://cityplan.brisbane.qld.gov.au/eplan/rules/0/131/0/0/0/264";
     const BUSHFIRE_RULE_URL="https://cityplan.brisbane.qld.gov.au/eplan/rules/0/132/0/0/0/264";
     const COASTAL_HAZARD_RULE_URL="https://cityplan.brisbane.qld.gov.au/eplan/rules/0/133/0/0/0/264";
@@ -2049,22 +2054,6 @@ import {
     function formatSetbackArea(areaSqm){
       return areaSqm != null ? `${Math.round(areaSqm).toLocaleString()} ${M2}` : `-- ${M2}`;
     }
-    const QDC_NARROW_FRONTAGE_TABLE = [
-      {min:14.5,max:15.0,low:1.425,mid:1.9,label:"14.501 m to 15 m"},
-      {min:14.0,max:14.5,low:1.35,mid:1.8,label:"14.001 m to 14.5 m"},
-      {min:13.5,max:14.0,low:1.275,mid:1.7,label:"13.501 m to 14 m"},
-      {min:13.0,max:13.5,low:1.2,mid:1.6,label:"13.001 m to 13.5 m"},
-      {min:12.5,max:13.0,low:1.125,mid:1.5,label:"12.501 m to 13 m"},
-      {min:12.0,max:12.5,low:1.05,mid:1.4,label:"12.001 m to 12.5 m"},
-      {min:11.5,max:12.0,low:0.975,mid:1.3,label:"11.501 m to 12 m"},
-      {min:11.0,max:11.5,low:0.9,mid:1.2,label:"11.001 m to 11.5 m"},
-      {min:10.5,max:11.0,low:0.825,mid:1.1,label:"10.501 m to 11 m"},
-      {min:-Infinity,max:10.5,low:0.75,mid:1.0,label:"10.5 m or less"}
-    ];
-    function qdcNarrowFrontageRow(frontage){
-      if(frontage == null || frontage > 15) return null;
-      return QDC_NARROW_FRONTAGE_TABLE.find(r=>frontage > r.min && frontage <= r.max) || QDC_NARROW_FRONTAGE_TABLE[QDC_NARROW_FRONTAGE_TABLE.length-1];
-    }
     function qdcSideRearSetbackFor(height, frontage){
       const h = Math.max(0, Number(height) || 0);
       const narrow = qdcNarrowFrontageRow(frontage);
@@ -2090,22 +2079,104 @@ import {
       if(depth == null){
         return { value:null, detail:"Average depth could not be estimated from the selected parcel." };
       }
-      if(depth > 35){
-        return { value:6, detail:"Average depth over 35 m." };
-      }
       if(depth > 25){
-        return h <= 4.5
-          ? { value:6, detail:"Average depth over 25 m and up to 35 m; 3 m may be available where the required open-space and solar-access outcome is met." }
-          : { value:6, detail:"Average depth over 25 m and up to 35 m, and wall height over 4.5 m." };
+        return { value:6, detail:"Average depth over 25 m." };
       }
       return h <= 4.5
-        ? { value:3, detail:"Average depth 25 m or less; 1.5 m may be available where the required open-space and solar-access outcome is met." }
+        ? { value:3, detail:"Average depth 25 m or less, and wall height up to 4.5 m." }
         : { value:4.5, detail:"Average depth 25 m or less, and wall height over 4.5 m." };
+    }
+    function smallLotSectionBSetbacks(depth){
+      const front = depth == null ? null : depth <= 18 ? 3 : depth <= 25 ? 4 : 6;
+      const rear = depth == null ? null : depth <= 18 ? 4 : 6;
+      return [
+        {
+          boundary: "Primary street",
+          value: front == null ? "3–6 m to wall" : `${front} m to wall`,
+          detail: "Depth-based setback. Check the corner-lot and rear-lane provisions where applicable.",
+          summaryDetail: "Check the corner-lot and rear-lane rules.",
+          reference: {
+            item: "Boundary setbacks",
+            clause: "City Plan · Table 9.3.8.3.C",
+            benchmark: "Front/rear walls: 3/4 m up to 18 m lot depth, 4/6 m over 18 m to 25 m, and 6/6 m over 25 m. Side: 1 m.",
+            url: `${BCC_SMALL_LOT_AMENDMENT_URL}#page=75`
+          }
+        },
+        {
+          boundary: "Secondary street",
+          value: "1.5 m",
+          detail: "For a corner lot with a secondary street frontage."
+        },
+        {
+          boundary: "Side",
+          value: "1 m",
+          detail: "Check the code for shared walls."
+        },
+        {
+          boundary: "Rear",
+          value: rear == null ? "4–6 m to wall" : `${rear} m to wall`,
+          detail: "Depth-based setback. Check the corner-lot and rear-lane provisions where applicable.",
+          summaryDetail: ""
+        },
+        {
+          boundary: "Covered car parking",
+          value: "5.5 m",
+          detail: "Front setback, except for rear-lane access or an approved development footprint plan.",
+          reference: {
+            clause: "City Plan · 9.3.8 AO22.2",
+            benchmark: "5.5 m to covered car parking, subject to rear-lane access and approved plans.",
+            url: `${BCC_SMALL_LOT_AMENDMENT_URL}#page=68`
+          }
+        }
+      ];
+    }
+    function smallLotSectionASetbacks(wallHeight, depth, frontage){
+      const rear = smallLotRearSetbackFor(wallHeight, depth);
+      const narrowSmall = frontage != null && frontage <= 7.5;
+      const nonHabitable = wallHeight <= 3.5
+        ? "0.5 m may apply for qualifying non-habitable side walls. Check AO6 and AO9 for built-to-boundary options."
+        : "The 0.5 m concession for non-habitable side walls is limited to 3.5 m in wall height.";
+      return [
+        {
+          boundary: "Primary street",
+          value: "3 m to 6 m",
+          detail: "6 m where all adjoining houses are set back 6 m or more. Otherwise match the closest adjoining setback, with a 3 m minimum. Use 3 m where there is no adjoining house.",
+          summaryDetail: "Depends on the setback of adjoining houses.",
+          reference: { clause: "City Plan · 9.3.8 AO5", benchmark: "3–6 m at the primary street, depending on adjoining houses." }
+        },
+        {
+          boundary: "Secondary street",
+          value: "1.5 m",
+          detail: "Covered car accommodation needs a minimum street setback of 5.5 m under AO5.",
+          summaryDetail: "5.5 m for covered car accommodation.",
+          reference: { clause: "City Plan · 9.3.8 AO5", benchmark: "1.5 m to a secondary street. Check the covered parking and minor-road provisions." }
+        },
+        {
+          boundary: "Side",
+          value: "1 m",
+          detail: `Habitable-space side setback. ${nonHabitable}`,
+          summaryDetail: "For habitable spaces.",
+          reference: { clause: "City Plan · 9.3.8 AO6", benchmark: "1 m for habitable spaces. Reduced setbacks may apply to some walls." }
+        },
+        {
+          boundary: "Rear",
+          value: rear.value == null ? "--" : metresText(rear.value, 1),
+          detail: rear.detail,
+          reference: { clause: "City Plan · 9.3.8 AO7", benchmark: "6 m for lots deeper than 25 m. At 25 m or less, 3 m up to 4.5 m high and 4.5 m above that height." }
+        },
+        {
+          boundary: "Width trigger",
+          value: frontage == null ? "--" : (narrowSmall ? "7.5 m or less" : "Over 7.5 m"),
+          detail: narrowSmall
+            ? "The small-lot narrow-width threshold is triggered. Some built-to-boundary outcomes allow longer or different walls, subject to zone and adjoining-lot conditions."
+            : "The 7.5 m narrow-width threshold is not triggered by the estimated width."
+        }
+      ];
     }
     function calculateBccSetbacks(feat=lastParcelInfo.feature, opts={}){
       const info = opts.info || lastParcelInfo || {};
       const wallHeight = setbackWallHeightFromInput(opts.wallHeight ?? $("setbackWallHeight")?.value);
-      const areaSqm = lotAreaForSetbacks(feat, info);
+      const areaSqm = opts.areaSqm ?? lotAreaForSetbacks(feat, info);
       const dimensions = estimateLotDimensionsForSetbacks(feat?.geometry, areaSqm);
       if(!feat && areaSqm == null){
         return {
@@ -2128,18 +2199,15 @@ import {
         depth != null ? `estimated average depth ${metresText(depth)}` : "depth unavailable"
       ].join("; ");
       if(isSmallLot){
-        const rear = smallLotRearSetbackFor(wallHeight, depth);
-        const narrowSmall = frontage != null && frontage <= 7.5;
-        const nonHabitable = wallHeight <= 3.5
-          ? "0.5 m may apply for qualifying non-habitable side walls; 0 m/built-to-boundary options need the AO6/AO18 conditions."
-          : "Wall height is over 3.5 m, so the 0.5 m non-habitable side-wall concession is not indicated.";
+        const sectionB = areaSqm < 180;
+        const setbacks = sectionB ? smallLotSectionBSetbacks(depth) : smallLotSectionASetbacks(wallHeight, depth, frontage);
         return {
           regime: "small-lot",
           classLabel,
           areaSqm,
           dimensions,
-          wallHeight,
-          sourceLabel: "BCC City Plan 2014 - Dwelling house (small lot) code",
+          wallHeight: sectionB ? null : wallHeight,
+          sourceLabel: BCC_SMALL_LOT_SOURCE.label,
           sourceUrl: SMALL_LOT_RULE_URL,
           rows: [
             {
@@ -2147,37 +2215,11 @@ import {
               value: `${metresText(frontage)} width / ${metresText(depth)} depth`,
               detail: `${metricDetail}. Width is estimated from the selected parcel geometry.`
             },
-            {
-              boundary: "Primary street",
-              value: "3 m to 6 m",
-              detail: "6 m where adjoining houses are 6 m or more; otherwise the least adjoining setback, but not less than 3 m; 3 m where there is no adjoining dwelling house."
-            },
-            {
-              boundary: "Secondary street",
-              value: "1.5 m",
-              detail: "Covered car accommodation needs 5.5 m where the street setback is less than 5.5 m."
-            },
-            {
-              boundary: "Side",
-              value: "1 m",
-              detail: `Habitable-space side setback. ${nonHabitable}`
-            },
-            {
-              boundary: "Rear",
-              value: rear.value == null ? "--" : metresText(rear.value, 1),
-              detail: rear.detail
-            },
-            {
-              boundary: "Width trigger",
-              value: frontage == null ? "--" : (narrowSmall ? "7.5 m or less" : "Over 7.5 m"),
-              detail: narrowSmall
-                ? "The small-lot narrow-width threshold is triggered. Some built-to-boundary outcomes allow longer or different walls, subject to zone and adjoining-lot conditions."
-                : "The 7.5 m narrow-width threshold is not triggered by the estimated width."
-            }
+            ...setbacks
           ],
           notes: [
             "This uses area under 450 m2 as the small-lot trigger from the available parcel data.",
-            "Rear lots under 600 m2 can also be small lots under City Plan; this tool does not subtract access-handle area.",
+            "For a rear lot, confirm the classification using the area excluding its access way. The small-lot threshold for rear lots is 600 m².",
             "Approved building envelopes, neighbourhood plans, overlays, easements, adjoining wall/window conditions and referral relaxations can override or add requirements."
           ]
         };
@@ -2200,8 +2242,8 @@ import {
           },
           {
             boundary: "Road frontage",
-            value: "6 m base",
-            summaryDetail: "",
+            value: "6 m",
+            summaryDetail: areaSqm < 600 ? "Check whether the City Plan rear-lot threshold applies." : "",
             detail: "QDC MP 1.2 road setbacks can also use adjoining dwelling setbacks, corner-lot rules and carport exceptions."
           },
           {
@@ -2219,7 +2261,7 @@ import {
           }
         ],
         notes: [
-          "This uses the QDC MP 1.2 path for lots 450 m2 and over.",
+          "This calculation uses QDC MP 1.2 for a standard lot. The City Plan small-lot code can apply to a rear lot under 600 m² excluding its access way.",
           "For walls less than 750 mm from a side or rear boundary, QDC maintenance-free wall requirements may also apply.",
           "BCC City Plan overlays, neighbourhood plans, easements, approved building envelopes and referral relaxations can still affect siting."
         ]
@@ -3428,16 +3470,13 @@ import {
           if(probe){ const info=parcelInfoFromFeature(probe); geom=probe.geometry; ({lotText,areaText,classText,addressText,councilText}=info); lastParcelInfo={feature:probe,...info}; }
         }
         setRpt("Parcel located", 18, "rptS1");
-        let setbackResults = null;
+        const parcelInfo = lastParcelInfo;
+        const setbackWallHeight = currentSetbackWallHeight();
         if(geom){
-          const parcelInfo = lastParcelInfo;
           setRpt("Resolving address...", 25);
-          try{ addressText=await resolveBestAddress(geom,lastParcelInfo.feature,lastParcelInfo.addressText); }catch{}
+          try{ addressText=await resolveBestAddress(geom,parcelInfo.feature,parcelInfo.addressText); }catch{}
           setRpt("Address resolved", 35, "rptS2");
-          lastParcelInfo.addressText = addressText || lastParcelInfo.addressText;
-          try{
-            setbackResults = calculateBccSetbacks(parcelInfo.feature, { info: parcelInfo });
-          }catch{}
+          parcelInfo.addressText = addressText || parcelInfo.addressText;
         }
         setRpt("Rendering base map", 42);
         let baseShot = null;
@@ -3609,10 +3648,19 @@ import {
         dedupeShotsByTitle(shots,"Transport Noise Corridor - Queensland State Mapping");
         setRpt("Overlays rendered", 87, "rptS3");
         let qscfData=null;
+        let setbackResults=null;
         if(geom){
           setRpt("Checking Queensland parcel information", 90);
           try{ qscfData=await queryQueenslandCadastralData({lotPlan:lotText,geometry:geom}); }
           catch(error){ console.warn("QSCF cadastral/easement lookup failed",error); }
+          try{
+            setbackResults = calculateBccSetbacks(parcelInfo.feature, {
+              info: parcelInfo,
+              wallHeight: setbackWallHeight,
+              areaSqm: reportCadastralLotArea(qscfData, lotText)
+            });
+            classText = setbackResults.classLabel ?? classText;
+          }catch{}
         }
         const docTitle = formatPropertyReportTitle({ address: addressText, lot: lotText, council: councilText });
         setRpt("Composing document", 93);
